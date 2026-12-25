@@ -36,6 +36,13 @@ object Spots {
     private fun save(c: Context) = prefs(c).edit().putString("spots", spots.toString())
         .putInt("spotW", w).putInt("spotH", h).putInt("spotWait", wait).apply()
 
+    /** Lộ trình: các chỗ có số thứ tự; chưa đặt số nào thì đi hết theo thứ tự đã lưu. */
+    private fun route(): List<JSONObject> {
+        val all = (0 until spots.length()).map { spots.getJSONObject(it) }
+        val chosen = all.filter { it.optInt("ord") > 0 }.sortedBy { it.optInt("ord") }
+        return chosen.ifEmpty { all }
+    }
+
     /** Dùng chung cho app và web: op = get, home, add, del, go, tour, range, stop. */
     @Synchronized fun action(c: Context, address: String, m: JSONObject): JSONObject {
         load(c)
@@ -56,9 +63,28 @@ object Spots {
                 if (!known) home()
                 msg = "Đang tới " + it.getString("name"); run()
             }
-            "tour" -> if (spots.length() < 2) msg = "Cần lưu ít nhất 2 vị trí" else {
+            "set" -> spots.optJSONObject(i)?.let {
+                stop()
+                it.put("ord", m.optInt("ord", it.optInt("ord")).coerceIn(0, 10))
+                it.put("sec", m.optInt("sec", it.optInt("sec", wait)).coerceIn(5, 600))
+                save(c); msg = "Đã lưu lộ trình"
+            }
+            "setdef" -> if (!known || homing > 0) msg = "Bấm Về gốc và chờ xong rồi mới đặt" else {
+                prefs(c).edit().putString("spotDef", JSONObject().put("name", "vị trí mặc định")
+                    .put("x", x).put("y", y).toString()).apply()
+                msg = "Đã đặt chỗ này làm mặc định"
+            }
+            "def" -> {
+                val d = prefs(c).getString("spotDef", null)
+                if (d == null) msg = "Chưa đặt vị trí mặc định" else {
+                    stop(); target = JSONObject(d)
+                    if (!known) home()
+                    msg = "Đang về vị trí mặc định"; run()
+                }
+            }
+            "tour" -> if (route().size < 2) msg = "Lộ trình cần ít nhất 2 vị trí" else {
                 stop(); wait = m.optInt("wait", wait).coerceIn(5, 600); save(c)
-                tour = true; turn = 0; home(); target = spots.getJSONObject(0); msg = "Đang đi tuần"; run()
+                tour = true; turn = 0; home(); target = route()[0]; msg = "Đang đi tuần"; run()
             }
             "range" -> { stop(); w = m.optInt("w", w).coerceIn(1, 40); h = m.optInt("h", h).coerceIn(1, 18); known = false; save(c) }
             "stop" -> stop()
@@ -75,7 +101,7 @@ object Spots {
             known && homing == 0 && spots.getJSONObject(it).getInt("x") == x && spots.getJSONObject(it).getInt("y") == y
         } ?: -1
         var next = find(target)
-        if (next < 0 && tour && spots.length() > 0) next = (turn + 1) % spots.length()
+        if (next < 0 && tour && spots.length() > 0) route().let { r -> next = find(r[(turn + 1) % r.size]) }
         return JSONObject().put("type", "spots").put("list", spots).put("w", w).put("h", h).put("x", x).put("y", y)
             .put("known", known).put("at", at).put("next", next).put("tour", tour).put("wait", wait).put("msg", msg)
     }
@@ -124,13 +150,14 @@ object Spots {
                     else {
                         msg = "Đang xem " + t.getString("name")
                         target = null
-                        until = System.currentTimeMillis() + wait * 1000L
+                        until = System.currentTimeMillis() + t.optInt("sec", wait) * 1000L
                     }
                 } else if (tour && System.currentTimeMillis() >= until) {
-                    turn = (turn + 1) % spots.length()
+                    val r = route()
+                    turn = (turn + 1) % r.size
                     if (turn == 0) home() // mỗi vòng chỉnh lại gốc cho khỏi lệch dần
-                    target = spots.getJSONObject(turn)
-                    msg = "Đang tới " + spots.getJSONObject(turn).getString("name")
+                    target = r[turn]
+                    msg = "Đang tới " + r[turn].getString("name")
                 }
             }
             main.postDelayed(this, 1500)

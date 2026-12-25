@@ -39,8 +39,8 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <div class="pm">
 <section><div id="ptz" hidden><button data-p="left" aria-label="Xoay trái">◀</button><button data-p="up" aria-label="Xoay lên">▲</button><button data-p="down" aria-label="Xoay xuống">▼</button><button data-p="right" aria-label="Xoay phải">▶</button></div><button id="rec">⏺ Ghi video về máy tính</button></section>
 <section><h3>Vị trí và đi tuần</h3><svg id="map" viewBox="0 0 320 110" style="width:100%;max-width:480px;background:#20242a;border-radius:6px"></svg><div id="spl"></div>
-<p><input id="spn" size="14" maxlength="20" placeholder="Cửa chính, Tivi..." aria-label="Tên vị trí"><button id="spadd">＋ Lưu chỗ này</button><button data-sp="home">Về gốc</button></p>
-<p>Dừng mỗi chỗ <select id="spw"><option>10</option><option selected>20</option><option>60</option><option>300</option></select> giây <button id="sptour">▶ Đi tuần</button><button data-sp="stop">⏹ Dừng</button></p><p id="spm"></p></section>
+<p><input id="spn" size="14" maxlength="20" placeholder="Cửa chính, Tivi..." aria-label="Tên vị trí"><button id="spadd">＋ Lưu chỗ này</button><button data-sp="home">Về gốc</button><button data-sp="def">★ Về mặc định</button><button id="spdef">☆ Đặt chỗ này làm mặc định</button></p>
+<p>Chọn thứ tự cho từng vị trí ở trên. Giây mặc định <select id="spw"><option>10</option><option selected>20</option><option>60</option><option>300</option></select> giây <button id="sptour">▶ Đi tuần</button><button data-sp="stop">⏹ Dừng</button></p><p id="spm"></p></section>
 <section><h3>Phát hiện đối tượng</h3><p id="dst"></p><div id="det"></div><button id="dsave">Lưu cài đặt phát hiện</button><button id="rst">↺ Khôi phục mặc định</button></section>
 <section><h3>Âm thanh</h3><button id="music">🎵 Phát nhạc 4s ra loa camera</button><button id="hear">🔇 Đang tắt tiếng camera</button><label>Âm lượng <input type="range" id="vol" min="0" max="300" value="100"></label><button id="mic">🎤 Bật mic nói</button><button id="ptt" style="display:block;width:100%;min-height:64px;margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">🎙 Giữ để nói ra loa camera</button><p>“Bật mic nói” phát ra loa điện thoại. Nút giữ phát ra loa camera.</p></section>
 <section><h3>Lịch phát tiếng</h3><div id="snd"></div><button id="sndadd">+ Thêm lời đọc</button><select id="scr" aria-label="Kịch bản nói"><option value="">+ Kịch bản cảnh báo</option></select><label>📁 Chọn tệp nhạc <input type="file" id="sfile" accept="audio/*"></label><button id="srec">● Ghi âm</button><button id="sndsave">Lưu lịch</button><p>Thêm tệp nhạc trên app điện thoại.</p></section>
@@ -183,11 +183,19 @@ function showSpots(m){
   const key=JSON.stringify(m.list);
   if(key!==spKey){spKey=key;$('spl').replaceChildren(...m.list.flatMap((p,i)=>{const go=document.createElement('button'),x=document.createElement('button');
     go.textContent=p.name;go.onclick=()=>sp('go',{i});x.textContent='✕';x.setAttribute('aria-label','Xóa '+p.name);
-    x.onclick=()=>confirm('Xóa vị trí '+p.name+'?')&&sp('del',{i});return [go,x]}))}
+    x.onclick=()=>confirm('Xóa vị trí '+p.name+'?')&&sp('del',{i});
+    const ord=document.createElement('select'),sec=document.createElement('input'),row=document.createElement('div');
+    ord.add(new Option('Không chọn',0));for(let n=1;n<=10;n++)ord.add(new Option('Thứ '+n,n));ord.value=p.ord||0;
+    ord.setAttribute('aria-label','Thứ tự của '+p.name);ord.onchange=()=>sp('set',{i,ord:+ord.value});
+    sec.type='number';sec.min=5;sec.max=600;sec.step=5;sec.value=p.sec||+$('spw').value;sec.style.width='5em';
+    sec.setAttribute('aria-label','Số giây dừng ở '+p.name);sec.onchange=()=>sp('set',{i,sec:+sec.value});
+    const step=(t,d)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{sec.value=Math.max(5,Math.min(600,+sec.value+d));sec.onchange()};return b};
+    row.append(go,ord,step('−',-5),sec,step('+',5),' giây',x);return [row]}))}
   $('spm').textContent=m.msg||'Bấm Về gốc, dùng nút mũi tên xoay tới chỗ cần, đặt tên rồi lưu';
 }
 setInterval(()=>cam&&sp('get'),1000);
 $('spadd').onclick=()=>{sp('add',{name:$('spn').value});$('spn').value=''};
+$('spdef').onclick=()=>confirm('Đặt hướng camera đang nhìn làm mặc định?')&&sp('setdef');
 $('sptour').onclick=()=>sp('tour',{wait:+$('spw').value});
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>sp(b.dataset.sp));
 $('rec').onclick=()=>recorder?stopRec():startRec();

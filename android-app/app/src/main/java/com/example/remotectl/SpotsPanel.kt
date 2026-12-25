@@ -80,6 +80,12 @@ class SpotsPanel(private val a: Activity, private val url: () -> String) : Linea
                 .setPositiveButton("Lưu") { _, _ -> send("add") { put("name", e.text.toString()) } }.show()
         }
         chip("Về gốc") { send("home") }
+        chip("★ Về mặc định") { send("def") }
+        chip("☆ Đặt mặc định") {
+            AlertDialog.Builder(a).setTitle("Đặt hướng đang nhìn làm mặc định?")
+                .setPositiveButton("Đặt") { _, _ -> send("setdef") }.setNegativeButton("Hủy", null).show()
+        }
+        if (list.length() > 0) chip("☰ Lộ trình") { routeDialog() }
         if (s.optBoolean("tour")) chip("⏹ Dừng tuần") { send("stop") }
         else chip("▶ Đi tuần") {
             val secs = intArrayOf(10, 20, 60, 300)
@@ -87,6 +93,38 @@ class SpotsPanel(private val a: Activity, private val url: () -> String) : Linea
                 .setItems(secs.map { "$it giây" }.toTypedArray()) { _, k -> send("tour") { put("wait", secs[k]) } }.show()
         }
         chip(s.optString("msg").ifEmpty { "Bấm Về gốc trước khi lưu" }) {}
+    }
+
+    private fun routeDialog() {
+        val list = s.getJSONArray("list")
+        val rows = LinearLayout(a).apply { orientation = VERTICAL; setPadding(32, 16, 32, 0) }
+        fun number(value: Int) = EditText(a).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(value.toString())
+        }
+        val inputs = (0 until list.length()).map { i ->
+            val p = list.getJSONObject(i)
+            val order = number(p.optInt("ord"))
+            val secs = number(p.optInt("sec", s.optInt("wait", 20)))
+            val row = LinearLayout(a)
+            row.addView(android.widget.TextView(a).apply { text = p.getString("name") + " - thứ" }, LayoutParams(0, -2, 1f))
+            row.addView(order, LayoutParams(120, -2))
+            row.addView(android.widget.TextView(a).apply { text = "giây" })
+            row.addView(secs, LayoutParams(140, -2))
+            rows.addView(row)
+            order to secs
+        }
+        AlertDialog.Builder(a).setTitle("Lộ trình (thứ 0 = bỏ qua)")
+            .setView(android.widget.ScrollView(a).apply { addView(rows) })
+            .setPositiveButton("Lưu") { _, _ ->
+                inputs.forEachIndexed { i, (order, secs) ->
+                    send("set") {
+                        put("i", i)
+                        put("ord", order.text.toString().toIntOrNull() ?: 0)
+                        put("sec", secs.text.toString().toIntOrNull() ?: 20)
+                    }
+                }
+            }.setNegativeButton("Hủy", null).show()
     }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); post(refresh) }
