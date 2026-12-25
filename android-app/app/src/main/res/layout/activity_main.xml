@@ -13,7 +13,15 @@
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <Button android:id="@+id/btnViewCamera" android:text="Xem camera" android:textAllCaps="false"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <Button android:id="@+id/btnCamera" android:text="Địa chỉ camera" android:textAllCaps="false"
+        <Button android:id="@+id/btnPlayback" android:text="🎞 Xem lại và dung lượng" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:visibility="gone" android:id="@+id/btnScen" android:text="⏱ Kịch bản ghi" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:visibility="gone" android:id="@+id/btnFull" android:text="🗑 Tự xóa khi gần đầy" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnSettings" android:text="⚙ Cài đặt ghi và camera" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:visibility="gone" android:id="@+id/btnCamera" android:text="Địa chỉ camera" android:textAllCaps="false"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>
     <LinearLayout android:orientation="vertical" android:padding="14dp" android:background="@drawable/card"
@@ -27,6 +35,8 @@
         <Button android:id="@+id/btnGrantCapture" android:text="2. Bắt đầu server" android:textAllCaps="false"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <Button android:id="@+id/btnStop" android:text="Dừng server" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnPanel" android:text="Cấp quyền màn hình và vị trí" android:textAllCaps="false"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <Button android:id="@+id/btnPassword" android:text="Đổi mật khẩu" android:textAllCaps="false"
             android:layout_width="match_parent" android:layout_height="wrap_content" />

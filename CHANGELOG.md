@@ -1,3 +1,9 @@
+- Mẫu tự xoay camera theo kịch bản (thử nghiệm). Giao diện gọn hơn.
+- Tùy chọn ngưỡng tự xóa bản cũ và số đoạn xóa mỗi đợt.
+- Kịch bản ghi theo giờ (Ban ngày, Ban đêm, tự thêm), chọn độ dài mỗi đoạn.
+- Xem lại ngay trên app và web theo ngày giờ, có dòng thời gian và thống kê dung lượng.
+- Sửa nguy cơ văng app khi xem vị trí trên Android 10.
+- Chỉnh độ sáng, thời gian tự tắt màn hình và xem vị trí trên bản đồ từ web (thử nghiệm).
 - Giao diện mới, chia riêng Camera và Điều khiển máy; xem trạng thái ghi và đổi nơi lưu trên web.
 - Xem lại theo ngày giờ trên web, dừng hoặc lưu tiếp.
 - Ghi camera 24/24 chạy ngầm, tự xóa bản cũ khi gần đầy (thử nghiệm).

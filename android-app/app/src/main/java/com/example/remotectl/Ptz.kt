@@ -11,7 +11,10 @@ import java.util.concurrent.Executors
 object Ptz {
     private val queue = Executors.newSingleThreadExecutor()
 
-    fun move(rtsp: String, dir: String, note: (String) -> Unit) {
+    @Volatile var manualAt = 0L
+
+    fun move(rtsp: String, dir: String, auto: Boolean = false, note: (String) -> Unit) {
+        if (!auto) manualAt = System.currentTimeMillis()
         val (x, y) = when (dir) {
             "left" -> -0.5 to 0.0
             "right" -> 0.5 to 0.0

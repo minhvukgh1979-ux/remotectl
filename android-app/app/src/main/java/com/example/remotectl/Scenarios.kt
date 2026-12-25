@@ -1,0 +1,167 @@
+package com.example.remotectl
+
+import android.app.AlertDialog
+import android.content.Context
+import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Calendar
+
+/** Kịch bản ghi theo giờ. sel = -1 là tự động theo giờ, còn lại là ép dùng một kịch bản. */
+object Scenarios {
+    val MINUTES = listOf(2, 5, 10, 30)
+    val WAITS = listOf(10, 30, 60, 120, 300, 600)
+    private fun pattern(name: String, wait: Int, steps: String) =
+        JSONObject().put("name", name).put("wait", wait).put("steps", steps)
+    private fun samples() = JSONArray().put(pattern("Quét ngang", 30, "←←→→→→←←"))
+        .put(pattern("Quét dọc", 60, "↑↓↓↑"))
+
+    fun move(c: Context): JSONObject? {
+        val i = active(c)?.optInt("move", -1) ?: -1
+        return load(c).getJSONArray("moves").optJSONObject(i)
+    }
+    private fun prefs(c: Context) = c.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
+    private fun item(name: String, from: String, to: String, min: Int = 10, rec: Boolean = true, move: Int = -1) =
+        JSONObject().put("name", name).put("from", from).put("to", to).put("min", min).put("rec", rec).put("move", move)
+
+    fun load(c: Context): JSONObject = prefs(c).getString("scen", null)
+        ?.let { runCatching { JSONObject(it) }.getOrNull() }
+        ?.also { if (!it.has("moves")) it.put("moves", samples()) }
+        ?: JSONObject().put("sel", -1).put("moves", samples()).put("list", JSONArray()
+            .put(item("Ban ngày", "06:00", "18:00", 10)).put(item("Ban đêm", "18:00", "06:00", 5)))
+
+    private fun time(s: String) = Regex("([01]?\\d|2[0-3]):([0-5]\\d)").matchEntire(s.trim())
+        ?.destructured?.let { (h, m) -> "%02d:%02d".format(h.toInt(), m.toInt()) }
+
+    /** Lọc dữ liệu sai rồi mới lưu. */
+    fun save(c: Context, o: JSONObject) {
+        val input = o.optJSONArray("list") ?: return
+        val moves = JSONArray()
+        val source = o.optJSONArray("moves") ?: samples()
+        for (i in 0 until minOf(source.length(), 10)) {
+            val m = source.optJSONObject(i) ?: continue
+            val wait = m.optInt("wait", 30)
+            moves.put(pattern(m.optString("name").take(30).ifBlank { "Mẫu ${i + 1}" },
+                if (wait in WAITS) wait else 30, m.optString("steps").filter { it in "←→↑↓" }.take(40)))
+        }
+        val list = JSONArray()
+        for (i in 0 until minOf(input.length(), 10)) {
+            val s = input.optJSONObject(i) ?: continue
+            val min = s.optInt("min", 10)
+            list.put(item(s.optString("name").take(30).ifBlank { "Kịch bản ${i + 1}" },
+                time(s.optString("from")) ?: "00:00", time(s.optString("to")) ?: "00:00",
+                if (min in MINUTES) min else 10, s.optBoolean("rec", true), s.optInt("move", -1).let { if (it in 0 until moves.length()) it else -1 }))
+        }
+        val sel = o.optInt("sel", -1).let { if (it in 0 until list.length()) it else -1 }
+        prefs(c).edit().putString("scen", JSONObject().put("sel", sel).put("list", list).put("moves", moves).toString()).commit()
+        cached = 0
+    }
+
+    private var cached = 0L
+    private var value: JSONObject? = null
+
+    /** Kịch bản đang áp dụng, null nếu giờ này không có kịch bản nào. */
+    @Synchronized fun active(c: Context): JSONObject? {
+        if (System.currentTimeMillis() - cached < 1000) return value
+        cached = System.currentTimeMillis()
+        val o = load(c)
+        val list = o.getJSONArray("list")
+        val now = Calendar.getInstance().let { "%02d:%02d".format(it[Calendar.HOUR_OF_DAY], it[Calendar.MINUTE]) }
+        value = if (o.optInt("sel", -1) >= 0) list.optJSONObject(o.optInt("sel"))
+        else (0 until list.length()).map { list.getJSONObject(it) }.firstOrNull {
+            val a = it.getString("from")
+            val b = it.getString("to")
+            if (a < b) now >= a && now < b else now >= a || now < b // qua nửa đêm
+        }
+        return value
+    }
+
+    private fun describe(s: JSONObject) = "${s.getString("name")}: ${s.getString("from")}–${s.getString("to")}, " +
+        if (s.getBoolean("rec")) "đoạn ${s.getInt("min")} phút" else "không ghi"
+
+    fun dialog(c: Context) {
+        val o = load(c)
+        val list = o.getJSONArray("list")
+        val sel = o.optInt("sel", -1)
+        val rows = listOf((if (sel < 0) "✔ " else "") + "Tự động theo giờ") +
+            (0 until list.length()).map { (if (sel == it) "✔ " else "") + describe(list.getJSONObject(it)) } +
+            "+ Thêm kịch bản từ mẫu" +
+            (0 until o.getJSONArray("moves").length()).map { i -> o.getJSONArray("moves").getJSONObject(i)
+                .let { "↻ ${it.getString("name")} (${it.getInt("wait")} giây): ${it.getString("steps")}" } } +
+            "+ Thêm mẫu xoay"
+        val add = list.length() + 1
+        AlertDialog.Builder(c).setTitle("Kịch bản ghi").setItems(rows.toTypedArray()) { _, i ->
+            when (i) {
+                0 -> { save(c, o.put("sel", -1)); dialog(c) }
+                add -> edit(c, list.length(), item("Kịch bản mới", "00:00", "00:00"))
+                rows.lastIndex -> editMove(c, o.getJSONArray("moves").length(), pattern("Mẫu mới", 30, "←→"))
+                in 1 until add -> edit(c, i - 1, list.getJSONObject(i - 1))
+                else -> editMove(c, i - add - 1, o.getJSONArray("moves").getJSONObject(i - add - 1))
+            }
+        }.setNegativeButton("Đóng", null).show()
+    }
+
+    private fun edit(c: Context, index: Int, s: JSONObject) {
+        val box = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
+        fun field(label: String, value: String) = EditText(c).apply {
+            box.addView(TextView(c).apply { text = label })
+            setText(value)
+            box.addView(this)
+        }
+        val name = field("Tên", s.getString("name"))
+        val from = field("Từ giờ (ví dụ 06:00)", s.getString("from"))
+        val to = field("Đến giờ (trùng giờ đầu là cả ngày)", s.getString("to"))
+        val min = Spinner(c)
+        min.adapter = ArrayAdapter(c, android.R.layout.simple_spinner_dropdown_item, MINUTES.map { "Mỗi đoạn $it phút" })
+        min.setSelection(MINUTES.indexOf(s.getInt("min")).coerceAtLeast(0))
+        box.addView(min)
+        val rec = CheckBox(c).apply { text = "Ghi trong khung giờ này"; isChecked = s.getBoolean("rec") }
+        box.addView(rec)
+        val moves = load(c).getJSONArray("moves")
+        val turn = Spinner(c)
+        turn.adapter = ArrayAdapter(c, android.R.layout.simple_spinner_dropdown_item, listOf("Không tự xoay") +
+            (0 until moves.length()).map { "Xoay: " + moves.getJSONObject(it).getString("name") })
+        turn.setSelection(s.optInt("move", -1) + 1)
+        box.addView(turn)
+        fun store(select: Boolean, delete: Boolean) {
+            val o = load(c)
+            val list = o.getJSONArray("list")
+            if (delete) { list.remove(index); o.put("sel", -1) }
+            else list.put(index, item(name.text.toString(), from.text.toString(), to.text.toString(),
+                MINUTES[min.selectedItemPosition], rec.isChecked, turn.selectedItemPosition - 1))
+            if (select) o.put("sel", index)
+            save(c, o)
+            dialog(c)
+        }
+        AlertDialog.Builder(c).setTitle("Sửa kịch bản").setView(ScrollView(c).apply { addView(box) })
+            .setPositiveButton("Lưu") { _, _ -> store(false, false) }
+            .setNeutralButton("Lưu và dùng") { _, _ -> store(true, false) }
+            .setNegativeButton("Xóa") { _, _ -> if (index < load(c).getJSONArray("list").length()) store(false, true) }
+            .show()
+    }
+
+    private fun editMove(c: Context, index: Int, m: JSONObject) {
+        val box = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
+        val name = EditText(c).apply { setText(m.getString("name")); box.addView(this) }
+        val wait = Spinner(c)
+        wait.adapter = ArrayAdapter(c, android.R.layout.simple_spinner_dropdown_item, WAITS.map { "Mỗi bước cách $it giây" })
+        wait.setSelection(WAITS.indexOf(m.getInt("wait")).coerceAtLeast(0))
+        box.addView(wait)
+        val steps = TextView(c).apply { text = m.getString("steps"); textSize = 24f; box.addView(this) }
+        val row = LinearLayout(c)
+        for (a in listOf("←", "↑", "↓", "→", "⌫")) row.addView(Button(c).apply {
+            text = a
+            setOnClickListener { steps.text = if (a == "⌫") steps.text.dropLast(1) else "${steps.text}$a" }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        box.addView(row)
+        AlertDialog.Builder(c).setTitle("Mẫu tự xoay").setView(box)
+            .setPositiveButton("Lưu") { _, _ ->
+                val o = load(c)
+                o.getJSONArray("moves").put(index, pattern(name.text.toString(),
+                    WAITS[wait.selectedItemPosition], steps.text.toString()))
+                save(c, o)
+                dialog(c)
+            }
+            .setNegativeButton("Hủy", null).show()
+    }
+}

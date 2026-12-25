@@ -28,8 +28,15 @@ import java.util.Locale
 
 /** Ghi camera RTSP 24/24 thành các file MP4 10 phút, chép thẳng dữ liệu nên nhẹ máy. */
 object Recorder {
-    private const val SEGMENT_MS = 10 * 60_000L
-    private const val KEEP_FREE = 5L * 1024 * 1024 * 1024 // chừa 5 GB
+    val GB_CHOICES = listOf(1, 2, 5, 10, 20)
+    val BATCH_CHOICES = listOf(1, 2, 5, 10)
+    private fun prefs(c: Context) = c.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
+    fun keepGb(c: Context) = prefs(c).getInt("keep_gb", 5)
+    fun batch(c: Context) = prefs(c).getInt("del_n", 1)
+    fun setClean(c: Context, gb: Int, n: Int) {
+        prefs(c).edit().putInt("keep_gb", if (gb in GB_CHOICES) gb else 5)
+            .putInt("del_n", if (n in BATCH_CHOICES) n else 1).apply()
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private var context: Context? = null
@@ -42,6 +49,7 @@ object Recorder {
     private var file: File? = null
     private var track = 0
     private var started = 0L
+    private var plan = ""
     private var firstUs = 0L
     private var lastUs = -1L
     @Volatile private var alive = 0L
@@ -56,6 +64,17 @@ object Recorder {
     fun dirs(c: Context) = listOfNotNull(internal(c), card(c))
     fun target(c: Context) = (if (useCard(c)) card(c) else null) ?: internal(c)
 
+    /** Các đoạn đã ghi xong, cũ trước mới sau. */
+    fun files(c: Context) = dirs(c).flatMap { it.listFiles()?.toList().orEmpty() }
+        .filter { it.name.length == 23 && it.name.endsWith(".mp4") && it.name != current }
+        .sortedBy { it.name }
+
+    /** Số giây của một đoạn, tính từ giờ bắt đầu (tên file) đến lần ghi cuối. */
+    fun length(f: File): Long = runCatching {
+        val start = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).parse(f.name.take(19))!!.time
+        ((f.lastModified() - start) / 1000).coerceIn(1, 1800)
+    }.getOrDefault(1)
+
     fun setCard(c: Context, value: Boolean) {
         c.getSharedPreferences("remotectl", Context.MODE_PRIVATE).edit().putBoolean("rec_sd", value).commit()
         close() // khung hình chính kế tiếp sẽ mở file mới ở nơi mới
@@ -67,7 +86,8 @@ object Recorder {
             c.getSharedPreferences("remotectl", Context.MODE_PRIVATE).getString("rtsp", "").isNullOrEmpty() ->
                 "Chưa nhập địa chỉ camera"
             !RecordService.on(c) -> "Đã dừng"
-            running -> "Đang ghi: $current"
+            running -> "Đang ghi: $current (${Scenarios.active(c)?.optString("name")})"
+            Scenarios.active(c)?.optBoolean("rec") != true -> "Đang nghỉ theo kịch bản"
             context != null -> "Đang kết nối camera..."
             else -> "Chưa chạy"
         }
@@ -92,6 +112,7 @@ object Recorder {
                 .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "remotectl:rec")
             wifi = lock.apply { acquire() }
             connect()
+            Patrol.start(app, address)
             main.postDelayed(watchdog, 30_000)
         }
     }
@@ -100,6 +121,7 @@ object Recorder {
 
     private fun halt() {
         main.removeCallbacks(watchdog)
+        Patrol.stop()
         disconnect()
         wake?.release(); wake = null
         wifi?.release(); wifi = null
@@ -151,8 +173,12 @@ object Recorder {
         alive = now
         try {
             // chỉ mở file mới ở khung hình chính để file nào cũng xem được từ đầu
-            if (buffer.isKeyFrame && (muxer == null || now - started >= SEGMENT_MS)) {
+            val s = context?.let { Scenarios.active(it) }
+            if (s == null || !s.getBoolean("rec")) { close(); return }
+            if (buffer.isKeyFrame && (muxer == null || plan != s.toString() ||
+                    now - started >= s.getInt("min") * 60_000L)) {
                 close()
+                plan = s.toString()
                 open(format)
                 started = now
                 firstUs = buffer.timeUs
@@ -198,11 +224,18 @@ object Recorder {
         runCatching { m.release() }
     }
 
-    /** Gần đầy thì xóa bản ghi cũ nhất. */
+    /** Gần đầy thì xóa từng đợt bản cũ nhất cho đến khi đủ chỗ. */
     private fun clean(dir: File) {
-        val old = dir.listFiles()?.sortedBy { it.name }?.toMutableList() ?: return
-        val keep = minOf(KEEP_FREE, dir.totalSpace / 10)
-        while (dir.usableSpace < keep && old.isNotEmpty()) old.removeAt(0).delete()
+        val c = context ?: return
+        val old = dir.listFiles()?.filter { it.name.endsWith(".mp4") }?.sortedBy { it.name }
+            ?.toMutableList() ?: return
+        // không đòi quá nửa dung lượng, phòng thẻ nhớ nhỏ
+        val keep = minOf(keepGb(c) * (1L shl 30), dir.totalSpace / 2)
+        while (dir.usableSpace < keep && old.isNotEmpty())
+            repeat(minOf(batch(c), old.size)) {
+                val f = old.removeAt(0)
+                if (f.delete()) Logger.add("REC", "đầy, xóa ${f.name}")
+            }
     }
 
     /** Nhận dữ liệu nén từ camera, không giải mã. Kênh tiếng được đọc rồi bỏ. */

@@ -88,8 +88,16 @@ object HostServer {
 
     private fun recordState(c: Context) = JSONObject().put("type", "rec").put("on", RecordService.on(c)).put("key", key)
         .put("info", Recorder.status(c)).put("card", Recorder.useCard(c)).put("hasCard", Recorder.card(c) != null)
-        .put("files", org.json.JSONArray(recordings().map { it.name }
-            .filter { it != Recorder.current }.sortedDescending())).toString()
+        .also { o ->
+            val list = Recorder.files(c).asReversed()
+            val dir = Recorder.target(c)
+            o.put("files", org.json.JSONArray(list.map { it.name }))
+                .put("sizes", org.json.JSONArray(list.map { it.length() }))
+                .put("lens", org.json.JSONArray(list.map { Recorder.length(it) }))
+                .put("scen", Scenarios.load(c))
+                .put("keepGb", Recorder.keepGb(c)).put("batch", Recorder.batch(c))
+                .put("free", dir.usableSpace).put("total", dir.totalSpace)
+        }.toString()
 
     /** Chỉ nhận mạng nội bộ và Tailscale (100.64.0.0/10). */
     private fun allowed(ip: String): Boolean {
@@ -177,10 +185,14 @@ object HostServer {
                     else if (msg.optString("action") == "device") {
                         app?.let { c -> Device.handle(c, msg) { s -> runCatching { send(s) } } }
                     }
+                    else if (msg.optString("action") == "screen") app?.let { c -> send(Panel.screen(c, msg)) }
+                    else if (msg.optString("action") == "loc") app?.let { c -> Panel.location(c) { s -> send(s) } }
                     else if (msg.optString("action") == "rec") app?.let { c ->
                         if (msg.has("on")) RecordService.set(c, msg.optBoolean("on"))
                         if (msg.has("card") && (!msg.optBoolean("card") || Recorder.card(c) != null))
                             Recorder.setCard(c, msg.optBoolean("card"))
+                        if (msg.has("keepGb")) Recorder.setClean(c, msg.optInt("keepGb"), msg.optInt("batch"))
+                        msg.optJSONObject("scen")?.let { Scenarios.save(c, it) }
                         send(recordState(c))
                     }
                     else if (msg.optString("action") == "ping") send(JSONObject().put("type", "pong").put("t", msg.optLong("t")).toString())

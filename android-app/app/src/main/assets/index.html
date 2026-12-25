@@ -13,6 +13,14 @@ body{--a:#5aa9e6}body.cam{--a:#f0b429}
 section{background:#1b2430;border-top:3px solid var(--a);border-radius:10px;padding:10px;margin:10px 0}
 h3{margin:0 0 6px;font-size:15px;text-align:left}
 body:not(.cam) .pm,body.cam .pc{display:none}
+#tl{position:relative;height:38px;background:#10161e;border-radius:8px;overflow:hidden;margin-top:8px}
+#tl i{position:absolute;top:0;bottom:0;background:var(--a);cursor:pointer;border-right:1px solid #10161e}
+#tl i.sel{background:#fff}.axis{display:flex;justify-content:space-between;font-size:11px;opacity:.6}
+meter{width:100%;height:18px}.bar{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer;margin:4px 0}
+.bar b{height:12px;background:var(--a);border-radius:6px}
+section{box-shadow:0 4px 14px #0005;border-radius:14px}#hvid{background:#000;border-radius:10px}
+h3{cursor:pointer;padding:4px 0}h3::after{content:"▾";float:right}
+section.shut>h3::after{content:"▸"}section.shut>:not(h3){display:none}
 #recinfo{white-space:pre-line;margin:4px}
 #s{width:min(100%,calc((100vh - 170px)*var(--r,.625)));height:auto;touch-action:none;user-select:none;-webkit-user-drag:none}
 :fullscreen #st{display:none}
@@ -25,10 +33,15 @@ body:not(.cam) .pm,body.cam .pc{display:none}
 <div class="pm">
 <section><div id="ptz" hidden><button data-p="left" aria-label="Xoay trái">◀</button><button data-p="up" aria-label="Xoay lên">▲</button><button data-p="down" aria-label="Xoay xuống">▼</button><button data-p="right" aria-label="Xoay phải">▶</button></div><button id="rec">⏺ Ghi video về máy tính</button></section>
 <section><h3>Đầu ghi trên điện thoại</h3><p id="recinfo">Đang đọc...</p><button id="hon">Bật/dừng ghi</button><button id="hsd">Đổi nơi lưu</button></section>
-<section><h3>Xem lại</h3><select id="hday" aria-label="Ngày"></select><select id="htime" aria-label="Giờ"></select><button id="hre">↻ Làm mới</button><video id="hvid" controls autoplay muted playsinline style="width:100%"></video></section>
+<section><h3>Xem lại</h3><select id="hday" aria-label="Ngày"></select><select id="htime" aria-label="Giờ"></select><button id="hre">↻ Làm mới</button><div id="tl"></div><div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div><p id="now"></p><video id="hvid" controls autoplay muted playsinline style="width:100%"></video></section>
+<section><h3>Kịch bản ghi</h3><label>Đang dùng <select id="sel"></select></label><div id="sc"></div><button id="scadd">+ Thêm từ mẫu</button><button id="scsave">Lưu kịch bản</button></section>
+<section><h3>Mẫu tự xoay camera</h3><div id="mv"></div><button id="mvadd">+ Thêm mẫu</button><button id="mvsave">Lưu mẫu</button></section>
+<section><h3>Dung lượng</h3><meter id="disk" min="0" max="1" value="0"></meter><p id="disktext"></p><p><label>Xóa khi còn trống dưới <select id="kg"></select></label> <label>mỗi đợt <select id="bn"></select></label></p><div id="days"></div></section>
 </div>
 <div class="pc">
 <section><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></section>
+<section><h3>Màn hình</h3><label>Độ sáng <input id="bri" type="range" min="1" max="255"></label><br><label>Tự tắt sau <select id="off"><option value="30000">30 giây</option><option value="60000">1 phút</option><option value="300000">5 phút</option><option value="1800000">30 phút</option><option value="0">Không bao giờ</option></select></label><button id="wake">🔓 Đánh thức và vuốt mở</button></section>
+<section><h3>Vị trí</h3><button id="loc">📍 Xem vị trí trên bản đồ</button><p id="locinfo"></p><iframe id="map" title="Bản đồ" hidden style="width:100%;height:300px;border:0"></iframe></section>
 <section><h3>Chữ và bộ nhớ tạm</h3><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button><label><input id="live" type="checkbox"> Gõ trực tiếp</label><br><textarea id="clip" rows="3" style="width:90%" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea><br><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></section>
 <section><h3>Quản lý máy</h3><button id="dev">📊 Thông tin và ứng dụng</button><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button>
 <div id="devbox" hidden style="text-align:left"><pre id="devinfo" style="white-space:pre-wrap;font-size:12px"></pre><div id="devapps"></div></div>
@@ -46,7 +59,7 @@ $('go').onclick=()=>{
   w.onopen=()=>w.send(JSON.stringify({type:'auth',token:$('pw').value.trim()}));
   w.onmessage=e=>{
     if(typeof e.data==='string'){const m=JSON.parse(e.data);
-      if(m.type==='rec')showRec(m);else if(m.type==='device')showDev(m);else if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality()}return}
+      if(m.type==='screen')showScreen(m);else if(m.type==='loc')showLoc(m);else if(m.type==='rec')showRec(m);else if(m.type==='device')showDev(m);else if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality();cmd({action:'screen'})}return}
     frames++;bytes+=e.data.size;
     const old=url;url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
     $('s').src=url;if(old)URL.revokeObjectURL(old);
@@ -189,21 +202,98 @@ $('paste').onclick=async()=>{
   if(t){cmd({action:'paste',value:t});$('clip').value=''}
 };
 let rs={files:[],key:''},listed='';
-function showRec(m){rs=m;$('recinfo').textContent=m.info;
+function showRec(m){rs=m;$('recinfo').textContent=m.info;showScen(m.scen);if(document.activeElement!==$('kg')&&document.activeElement!==$('bn')){$('kg').value=m.keepGb;$('bn').value=m.batch}
   $('hon').textContent=m.on?'⏸ Dừng ghi':'▶ Lưu tiếp';$('hsd').textContent=m.card?'Lưu vào bộ nhớ máy':'Lưu vào thẻ nhớ';
   $('hsd').disabled=!m.card&&!m.hasCard;
   // chỉ vẽ lại danh sách khi có đoạn mới, để giữ đoạn đang xem
   const all=m.files.join();if(all===listed)return;listed=all;
   const days=[...new Set(m.files.map(f=>f.slice(0,10)))],day=$('hday').value,at=$('htime').value;
-  $('hday').replaceChildren(...days.map(d=>new Option(d,d)));if(days.includes(day))$('hday').value=day;
-  times();if(m.files.includes(at))$('htime').value=at}
+  $('hday').replaceChildren(...days.map(d=>new Option(vnDay(d),d)));if(days.includes(day))$('hday').value=day;
+  times();if(m.files.includes(at))$('htime').value=at;draw24();storage()}
 function times(){$('htime').replaceChildren(new Option('Chọn giờ',''),...rs.files.filter(f=>f.startsWith($('hday').value)).map(f=>new Option(f.slice(11,19).replace(/-/g,':'),f)))}
 setInterval(()=>{if(cam&&!$('app').hidden)cmd({action:'rec'})},5000);
-function play(f){if(f)$('hvid').src='/rec/'+f+'?k='+rs.key}
+const GB=n=>(n/1073741824).toFixed(2)+' GB';
+const vnDay=d=>new Date(d+'T00:00').toLocaleDateString('vi-VN',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+const sec=f=>+f.slice(11,13)*3600+ +f.slice(14,16)*60+ +f.slice(17,19);
+let playing='';
+function draw24(){
+  const list=rs.files.filter(f=>f.startsWith($('hday').value)).reverse();
+  $('tl').replaceChildren(...list.map((f,i)=>{const e=document.createElement('i');
+    const len=rs.lens[rs.files.indexOf(f)];
+    e.style.left=sec(f)/864+'%';e.style.width=Math.max(.3,len/864)+'%';
+    e.title=f.slice(11,19).replace(/-/g,':');if(f===playing)e.className='sel';
+    e.onclick=()=>{$('htime').value=f;play(f)};return e}));
+}
+function storage(){
+  const by={};let used=0;
+  rs.files.forEach((f,i)=>{const d=f.slice(0,10);by[d]=(by[d]||0)+rs.sizes[i];used+=rs.sizes[i]});
+  $('disk').value=rs.total?1-rs.free/rs.total:0;
+  $('disktext').textContent=`Bản ghi: ${GB(used)} · Còn trống: ${GB(rs.free)} / ${GB(rs.total)}`;
+  const max=Math.max(1,...Object.values(by));
+  $('days').replaceChildren(...Object.entries(by).map(([d,n])=>{const row=document.createElement('div');row.className='bar';
+    const bar=document.createElement('b');bar.style.width=n/max*40+'%';row.append(vnDay(d),bar,GB(n));
+    row.onclick=()=>{$('hday').value=d;times();draw24()};return row}));
+}
+function play(f){if(!f)return;playing=f;$('hvid').src='/rec/'+f+'?k='+rs.key;
+  $('now').textContent=`Đang xem: ${vnDay(f.slice(0,10))}, lúc ${f.slice(11,19).replace(/-/g,':')}`;draw24()}
 $('hon').onclick=()=>cmd({action:'rec',on:!rs.on});
 $('hsd').onclick=()=>cmd({action:'rec',card:!rs.card});
 $('hre').onclick=()=>cmd({action:'rec'});
-$('hday').onchange=times;$('htime').onchange=()=>play($('htime').value);
+$('hday').onchange=()=>{times();draw24()};$('htime').onchange=()=>play($('htime').value);
 // hết một đoạn thì tự phát đoạn kế tiếp
+$('hvid').onerror=()=>$('hvid').onended();
 $('hvid').onended=()=>{const s=$('htime');if(s.selectedIndex>1){s.selectedIndex--;play(s.value)}};
+// chỉ vẽ lại khi máy có thay đổi và bạn không đang sửa dở
+let scen=null,seen='',dirty=false;
+function showScen(s){const t=JSON.stringify(s);if(dirty||t===seen)return;seen=t;scen=s;drawScen()}
+function drawScen(){
+  $('sel').replaceChildren(new Option('Tự động theo giờ',-1),...scen.list.map((s,i)=>new Option(s.name,i)));
+  $('sel').value=scen.sel;
+  $('sc').replaceChildren(...scen.list.map((s,i)=>{const row=document.createElement('p');
+    const add=(el,key,prop='value')=>{el[prop]=s[key];el.setAttribute('aria-label',key);
+      el.oninput=()=>{s[key]=key==='min'?+el.value:el[prop];dirty=true};row.append(el);return el};
+    const input=type=>Object.assign(document.createElement('input'),{type});
+    add(input('text'),'name').size=12;add(input('time'),'from');add(input('time'),'to');
+    const m=document.createElement('select');m.append(...[2,5,10,30].map(n=>new Option(n+' phút',n)));add(m,'min');
+    const l=document.createElement('label');l.append(add(input('checkbox'),'rec','checked'),' Ghi');row.append(l);
+    const x=document.createElement('button');x.textContent='Xóa';
+    x.onclick=()=>{scen.list.splice(i,1);scen.sel=-1;dirty=true;drawScen()};row.append(x);
+    const mv=document.createElement('select');mv.setAttribute('aria-label','Tự xoay');
+    mv.append(new Option('Không tự xoay',-1),...scen.moves.map((m,j)=>new Option('Xoay: '+m.name,j)));mv.value=s.move;
+    mv.onchange=()=>{s.move=+mv.value;dirty=true};row.insertBefore(mv,x);return row}));
+  $('mv').replaceChildren(...scen.moves.map((m,i)=>{const row=document.createElement('p');
+    const name=document.createElement('input');name.value=m.name;name.size=12;name.oninput=()=>{m.name=name.value;dirty=true};
+    const wait=document.createElement('select');wait.append(...[10,30,60,120,300,600].map(n=>new Option('cách '+n+' giây',n)));
+    wait.value=m.wait;wait.onchange=()=>{m.wait=+wait.value;dirty=true};
+    const steps=document.createElement('b');steps.textContent=m.steps||'(chưa có bước)';
+    row.append(name,wait,document.createElement('br'),steps,document.createElement('br'));
+    for(const a of ['←','↑','↓','→','⌫']){const k=document.createElement('button');k.textContent=a;
+      k.onclick=()=>{m.steps=a==='⌫'?m.steps.slice(0,-1):(m.steps+a).slice(0,40);dirty=true;drawScen()};row.append(k)}
+    return row}));
+}
+const saveScen=()=>{dirty=false;seen='';cmd({action:'rec',scen})};
+$('sel').onchange=()=>{if(scen){scen.sel=+$('sel').value;saveScen()}};
+$('scsave').onclick=()=>scen&&saveScen();
+$('scadd').onclick=()=>{if(!scen||scen.list.length>=10)return;
+  scen.list.push({name:'Kịch bản mới',from:'00:00',to:'00:00',min:10,rec:true});dirty=true;drawScen()};
+$('kg').append(...[1,2,5,10,20].map(n=>new Option(n+' GB',n)));
+$('bn').append(...[1,2,5,10].map(n=>new Option(n+' đoạn cũ nhất',n)));
+$('kg').onchange=$('bn').onchange=e=>{cmd({action:'rec',keepGb:+$('kg').value,batch:+$('bn').value});e.target.blur()};
+$('mvsave').onclick=()=>scen&&saveScen();
+$('mvadd').onclick=()=>{if(!scen||scen.moves.length>=10)return;scen.moves.push({name:'Mẫu mới',wait:30,steps:'←→'});dirty=true;drawScen()};
+// bấm tiêu đề để thu gọn hoặc mở, trình duyệt nhớ lựa chọn
+document.querySelectorAll('section>h3').forEach(h=>{const k='shut:'+h.textContent;
+  let v=null;try{v=localStorage.getItem(k)}catch(e){}
+  h.parentNode.classList.toggle('shut',v?v==='1':/Kịch bản|Mẫu|Dung lượng|Vị trí/.test(h.textContent));
+  h.onclick=()=>{const on=h.parentNode.classList.toggle('shut');try{localStorage.setItem(k,on?'1':'0')}catch(e){}}});
+function showScreen(m){$('bri').value=m.brightness;$('off').value=m.timeout>=2147483647?'0':m.timeout;if(m.note)$('note').textContent=m.note}
+$('bri').onchange=()=>cmd({action:'screen',brightness:+$('bri').value});
+$('off').onchange=()=>cmd({action:'screen',timeout:+$('off').value});
+$('wake').onclick=()=>{cmd({action:'screen',wake:true});setTimeout(()=>cmd({action:'swipe',x1:.5,y1:.85,x2:.5,y2:.2,ms:250}),900)};
+$('loc').onclick=()=>{$('locinfo').textContent='Đang hỏi máy...';cmd({action:'loc'})};
+function showLoc(m){
+  if(m.lat===undefined){$('locinfo').textContent=m.note;return}
+  const a=document.createElement('a');a.href=`https://www.google.com/maps?q=${m.lat},${m.lon}`;a.target='_blank';a.rel='noreferrer';a.textContent='Mở Google Maps';a.style.color='#8cf';
+  $('locinfo').replaceChildren(`${m.note}, lúc ${new Date(m.time).toLocaleString('vi-VN')}, sai số khoảng ${m.acc} m. `,a);
+  $('map').src=`https://www.openstreetmap.org/export/embed.html?bbox=${m.lon-.005},${m.lat-.003},${m.lon+.005},${m.lat+.003}&marker=${m.lat},${m.lon}`;$('map').hidden=false}
 </script>

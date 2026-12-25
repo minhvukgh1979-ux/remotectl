@@ -67,6 +67,27 @@ class MainActivity : AppCompatActivity() {
         RecordService.sync(this)
     }
 
+    private fun fullDialog() {
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL; setPadding(48, 16, 48, 0)
+        }
+        fun pick(label: String, values: List<Int>, value: Int, unit: String) = android.widget.Spinner(this).apply {
+            box.addView(TextView(this@MainActivity).apply { text = label })
+            adapter = android.widget.ArrayAdapter(this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item, values.map { "$it $unit" })
+            setSelection(values.indexOf(value).coerceAtLeast(0))
+            box.addView(this)
+        }
+        val gb = pick("Bắt đầu xóa khi còn trống dưới", Recorder.GB_CHOICES, Recorder.keepGb(this), "GB")
+        val n = pick("Mỗi đợt xóa", Recorder.BATCH_CHOICES, Recorder.batch(this), "đoạn cũ nhất")
+        android.app.AlertDialog.Builder(this).setTitle("Khi gần đầy").setView(box)
+            .setPositiveButton("Lưu") { _, _ ->
+                Recorder.setClean(this, Recorder.GB_CHOICES[gb.selectedItemPosition],
+                    Recorder.BATCH_CHOICES[n.selectedItemPosition])
+            }
+            .setNegativeButton("Hủy", null).show()
+    }
+
     private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
     private val refreshRec = object : Runnable {
         override fun run() {
@@ -128,6 +149,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnOpenAccessibility).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+        findViewById<Button>(R.id.btnPanel).setOnClickListener { Panel.grant(this) }
         findViewById<Button>(R.id.btnPassword).setOnClickListener {
             val input = android.widget.EditText(this)
             android.app.AlertDialog.Builder(this)
@@ -160,6 +182,18 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Hủy", null)
                 .show()
         }
+        findViewById<Button>(R.id.btnPlayback).setOnClickListener {
+            startActivity(Intent(this, PlaybackActivity::class.java))
+        }
+        findViewById<Button>(R.id.btnFull).setOnClickListener { fullDialog() }
+        findViewById<Button>(R.id.btnSettings).setOnClickListener {
+            val ids = listOf(R.id.btnScen, R.id.btnFull, R.id.btnCamera)
+            android.app.AlertDialog.Builder(this)
+                .setItems(ids.map { findViewById<Button>(it).text }.toTypedArray()) { _, i ->
+                    findViewById<Button>(ids[i]).performClick()
+                }.show()
+        }
+        findViewById<Button>(R.id.btnScen).setOnClickListener { Scenarios.dialog(this) }
         findViewById<Button>(R.id.btnRecord).setOnClickListener { recordDialog() }
         findViewById<Button>(R.id.btnViewCamera).setOnClickListener {
             startActivity(Intent(this, CameraActivity::class.java))
