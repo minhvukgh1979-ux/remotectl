@@ -30,12 +30,16 @@ object Detector {
     @Volatile private var last = 0L
     @Volatile private var alive = 0L
     private var told = 0L
+    @Volatile var followedAt = 0L
+    private var target: Pair<Float, Float>? = null // tâm đối tượng đang bám, tính theo tỉ lệ khung
+    private var streak = 0
+    private var missedAt = 0L
     @Volatile var status = "Đang tắt"
     private val names = mapOf("person" to "Người", "cat" to "Mèo", "dog" to "Chó", "car" to "Ô tô", "motorcycle" to "Xe máy")
 
     private fun prefs(c: Context) = c.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
     fun config(c: Context): JSONObject {
-        val o = JSONObject("""{"on":false,"ms":1000,"person":true,"pet":false,"car":false,"moto":false,"level":1,"from":0,"to":24,"mark":true,"notify":true,"say":false,"text":"Xin chào","cool":60,"hot":true,"temp":42}""")
+        val o = JSONObject("""{"on":false,"ms":1000,"person":true,"pet":false,"car":false,"moto":false,"level":1,"from":0,"to":24,"follow":false,"flip":false,"mark":true,"notify":true,"say":false,"text":"Xin chào","cool":60,"hot":true,"temp":42}""")
         val saved = JSONObject(prefs(c).getString("detect", "{}")!!)
         for (k in saved.keys()) o.put(k, saved.get(k))
         return o
@@ -116,11 +120,19 @@ object Detector {
                     source.acquireLatestImage()?.use { image ->
                         val now = SystemClock.elapsedRealtime()
                         alive = now
-                        if (now - last >= s.getInt("ms")) {
+                        // đang bám thì phân tích ít nhất 2 hình mỗi giây
+                        val gap = if (s.getBoolean("follow")) minOf(s.getInt("ms"), 500) else s.getInt("ms")
+                        if (now - last >= gap) {
                             last = now
                             val jpeg = Camera.jpeg(image)
                             val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
                             val seen = model?.detect(BitmapImageBuilder(bitmap).build())?.detections().orEmpty()
+                            if (s.getBoolean("follow")) {
+                                val points = seen.map { d -> d.boundingBox().let {
+                                    Triple(it.centerX() / bitmap.width, it.centerY() / bitmap.height, it.width() * it.height())
+                                } }
+                                follow(s, url, points)
+                            }
                             seen.firstOrNull()?.let { found(c, s, it.categories()[0].categoryName()) }
                         }
                     }
@@ -145,6 +157,36 @@ object Detector {
             .createMediaSource(MediaItem.fromUri(url)))
         p.prepare()
         p.play()
+    }
+
+    /** Giữ một đối tượng ở giữa khung: lệch nhiều thì xoay một nấc về phía đó. */
+    private fun follow(s: JSONObject, url: String, points: List<Triple<Float, Float, Float>>) {
+        val now = SystemClock.elapsedRealtime()
+        val old = target
+        // ưu tiên đối tượng gần vị trí cũ, mất dấu quá 3 giây thì chọn cái lớn nhất
+        val pick = if (old != null && now - missedAt < 3000)
+            points.minByOrNull { Math.hypot((it.first - old.first).toDouble(), (it.second - old.second).toDouble()) }
+        else points.maxByOrNull { it.third }
+        if (pick == null) { streak = 0; return }
+        missedAt = now
+        target = pick.first to pick.second
+        if (++streak < 2) return // thấy hai lần liền mới xoay, đỡ xoay vì nhận nhầm
+        if (System.currentTimeMillis() - Ptz.manualAt < 30_000 || now - followedAt < 1500) return
+        val x = pick.first - 0.5f
+        val y = pick.second - 0.5f
+        var dir = when {
+            x < -0.2f -> "left"
+            x > 0.2f -> "right"
+            y < -0.25f -> "up"
+            y > 0.25f -> "down"
+            else -> return
+        }
+        if (s.getBoolean("flip"))
+            dir = mapOf("left" to "right", "right" to "left", "up" to "down", "down" to "up").getValue(dir)
+        followedAt = now
+        streak = 0
+        target = 0.5f to 0.5f
+        Ptz.move(url, dir, true) { error -> Logger.add("FOLLOW", error) }
     }
 
     private fun release() {

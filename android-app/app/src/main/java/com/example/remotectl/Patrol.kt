@@ -63,7 +63,8 @@ object Patrol {
                 val move = Scenarios.move(c)
                 val key = move?.toString().orEmpty()
                 if (key != last) { last = key; step = 0; next = now }
-                if (trial == null && move != null && now >= next && now - Ptz.manualAt > 60_000) {
+                if (trial == null && move != null && now >= next && now - Ptz.manualAt > 60_000 &&
+                    (Detector.followedAt == 0L || android.os.SystemClock.elapsedRealtime() - Detector.followedAt > 20_000)) {
                     val steps = move.getString("steps")
                     if (steps.isNotEmpty()) {
                         Ptz.move(url, dir(steps[step++ % steps.length]), true) {}

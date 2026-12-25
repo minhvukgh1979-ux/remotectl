@@ -158,6 +158,7 @@ class CameraActivity : AppCompatActivity() {
         pick("level", "Độ nhạy", listOf(0, 1, 2), listOf("Thấp", "Vừa", "Cao"))
         pick("from", "Từ giờ", (0..23).toList(), (0..23).map { "$it giờ" })
         pick("to", "Đến giờ", (1..24).toList(), (1..24).map { "$it giờ" })
+        check("follow", "Xoay camera bám theo"); check("flip", "Đảo chiều bám (nếu xoay ngược)")
         check("mark", "Đánh dấu dòng thời gian"); check("notify", "Gửi thông báo"); check("say", "Phát lời nhắc")
         val words = android.widget.EditText(this).apply { setText(s.getString("text")) }
         box.addView(words)
