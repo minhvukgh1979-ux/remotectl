@@ -40,14 +40,18 @@ object Camera {
                     if (size.width > 0 && (size.width != r.width || size.height != r.height))
                         surface(p, size.width, size.height)
                 }
-                override fun onRenderedFirstFrame() = say("Đã lên hình camera")
+                override fun onPlaybackStateChanged(state: Int) = Logger.add("CAMERA", "trạng thái $state")
+                override fun onRenderedFirstFrame() {
+                    Logger.add("CAMERA", "đã lên hình")
+                    say("Đã lên hình camera")
+                }
                 override fun onPlayerError(error: PlaybackException) {
                     // không ghi địa chỉ vì trong đó có mật khẩu
-                    Logger.add("CAMERA", error.errorCodeName)
+                    Logger.error("CAMERA", error)
                     say("Lỗi camera: ${error.errorCodeName}. Bấm Camera hai lần để thử lại")
                 }
             })
-            p.setMediaSource(RtspMediaSource.Factory().setForceUseRtpTcp(true)
+            p.setMediaSource(RtspMediaSource.Factory().setForceUseRtpTcp(true).setSocketFactory(RtspFix)
                 .createMediaSource(MediaItem.fromUri(url)))
             p.prepare()
             p.play()
@@ -77,7 +81,7 @@ object Camera {
                         HostServer.sendCamera(jpeg(image))
                     }
                 }
-            }
+            }.onFailure { Logger.error("CAMERA", it) }
         }, worker)
         p.setVideoSurface(r.surface)
         reader?.close()

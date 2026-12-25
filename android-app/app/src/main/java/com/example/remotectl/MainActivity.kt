@@ -113,6 +113,9 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Hủy", null)
                 .show()
         }
+        findViewById<Button>(R.id.btnViewCamera).setOnClickListener {
+            startActivity(Intent(this, CameraActivity::class.java))
+        }
         findViewById<Button>(R.id.btnNtfy).setOnClickListener {
             val t = Notify.enable(this)
             if (Tunnel.status.startsWith("https://")) Notify.send(this, Tunnel.status)

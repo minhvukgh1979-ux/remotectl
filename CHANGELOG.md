@@ -17,3 +17,5 @@
 - Xem camera RTSP trên trang web bằng nút Camera (thử nghiệm).
 - Xoay camera bằng nút mũi tên (ONVIF, thử nghiệm).
 - Sửa lỗi văng app khi bấm Camera.
+- Bỏ qua dòng RTP-Info của camera để hết văng app.
+- Xem và xoay camera ngay trên app; log chi tiết hơn.

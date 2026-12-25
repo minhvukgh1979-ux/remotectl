@@ -9,6 +9,8 @@
         android:layout_width="match_parent" android:layout_height="wrap_content" />
     <Button android:id="@+id/btnPassword" android:text="Đổi mật khẩu"
         android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <Button android:id="@+id/btnViewCamera" android:text="Xem camera"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
     <Button android:id="@+id/btnCamera" android:text="Cài đặt camera"
         android:layout_width="match_parent" android:layout_height="wrap_content" />
     <Button android:id="@+id/btnNtfy" android:text="Nhận link mới (ntfy)"

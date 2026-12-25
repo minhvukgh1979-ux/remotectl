@@ -34,17 +34,22 @@ object Logger {
                 f.renameTo(prev)
             }
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-            f.appendText("$time [$tag] $msg\n")
+            f.appendText(hide("$time [$tag] $msg\n"))
         }
     }
+
+    /** Ghi cả chuỗi nguyên nhân của lỗi. */
+    fun error(tag: String, e: Throwable) = add(tag, Log.getStackTraceString(e))
+
+    private fun hide(s: String) = s.replace(Regex("rtsp://[^/\\s]*@"), "rtsp://***@")
 
     @Synchronized fun dump(): String {
         val f = file ?: return ""
         val prev = File(f.path + ".1")
         val saved = (if (prev.exists()) prev.readText() else "") + (if (f.exists()) f.readText() else "")
         val system = runCatching {
-            Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "500")).inputStream.bufferedReader().readText()
+            Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "2000")).inputStream.bufferedReader().readText()
         }.getOrDefault("")
-        return saved + "\n===== LOGCAT =====\n" + system
+        return hide(saved + "\n===== LOGCAT =====\n" + system)
     }
 }

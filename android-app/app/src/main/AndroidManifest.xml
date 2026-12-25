@@ -26,6 +26,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".CameraActivity" />
+
         <!-- Captures the screen and streams frames to the PC relay server -->
         <service
             android:name=".CaptureService"

@@ -43,6 +43,7 @@ object Ptz {
                 call(ptz, "<ContinuousMove $ns><ProfileToken>$token</ProfileToken><Velocity>" +
                     "<PanTilt x=\"$x\" y=\"$y\" xmlns=\"http://www.onvif.org/ver10/schema\"/></Velocity></ContinuousMove>")
                 Thread.sleep(400)
+                Logger.add("PTZ", "camera nhận lệnh $dir")
                 call(ptz, "<Stop $ns><ProfileToken>$token</ProfileToken><PanTilt>true</PanTilt></Stop>")
             } catch (e: Exception) {
                 Logger.add("PTZ", e.message ?: e.javaClass.simpleName)
