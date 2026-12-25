@@ -193,6 +193,12 @@ class MainActivity : AppCompatActivity() {
                     findViewById<Button>(ids[i]).performClick()
                 }.show()
         }
+        findViewById<Button>(R.id.btnReset).setOnClickListener {
+            android.app.AlertDialog.Builder(this).setTitle("Khôi phục mặc định?")
+                .setMessage("Cài đặt phát hiện, kịch bản, lịch phát tiếng và tự xóa sẽ về ban đầu. Giữ địa chỉ camera, mật khẩu và bản ghi.")
+                .setPositiveButton("Khôi phục") { _, _ -> Reset.run(this) }
+                .setNegativeButton("Hủy", null).show()
+        }
         findViewById<Button>(R.id.btnScen).setOnClickListener { Scenarios.dialog(this) }
         findViewById<Button>(R.id.btnRecord).setOnClickListener { recordDialog() }
         findViewById<Button>(R.id.btnViewCamera).setOnClickListener {

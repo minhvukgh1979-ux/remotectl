@@ -154,6 +154,7 @@ object HostServer {
     }
 
     fun stop() {
+        Talk.stop()
         cameraOn = false
         Camera.stop()
         server?.stop()
@@ -186,19 +187,27 @@ object HostServer {
                     else if (msg.optString("action") == "ptztest") {
                         if (msg.optBoolean("stop")) Patrol.stopTest()
                         else Patrol.test(prefs?.getString("rtsp", "").orEmpty(),
-                            msg.optString("steps").filter { it in "←→↑↓" }.take(40)) { s ->
+                            msg.optString("steps").filter { it in "←→↑↓" }.take(Scenarios.MAX_STEPS)) { s ->
                             // không được gửi mạng trên luồng chính
                             Thread { runCatching {
                                 send(JSONObject().put("type", "note").put("text", s).toString())
                             } }.start()
                         }
                     }
+                    else if (msg.optString("action") == "reset") app?.let { c -> Reset.run(c) }
                     else if (msg.optString("action") == "detect") app?.let { c ->
                         msg.optJSONObject("set")?.let { Detector.save(c, it) }
                         send(JSONObject().put("type", "detect").put("cfg", Detector.config(c))
                             .put("status", Detector.status).put("topic", Notify.topic(c) ?: "").toString())
                     }
                     else if (msg.optString("action") == "talk") Sounds.talk(msg.optString("d"))
+                    else if (msg.optString("action") == "camtalk") {
+                        if (msg.has("d")) Talk.send(android.util.Base64.decode(msg.optString("d"), android.util.Base64.DEFAULT))
+                        else if (msg.optBoolean("on")) Talk.start(prefs?.getString("rtsp", "").orEmpty()) { s ->
+                            send(JSONObject().put("type", "note").put("text", s).toString())
+                        }
+                        else Talk.stop()
+                    }
                     else if (msg.optString("action") == "sounds") app?.let { c ->
                         msg.optJSONArray("save")?.let { Sounds.save(c, it) }
                         msg.optJSONObject("test")?.let { Sounds.play(c, it) }
@@ -272,7 +281,7 @@ object HostServer {
             } catch (e: Exception) { Logger.add("SERVER", "gói lỗi: $e") }
         }
         override fun onClose(code: CloseCode?, reason: String?, remote: Boolean) {
-            if (viewer === this) { viewer = null; cameraOn = false; Camera.stop() }
+            if (viewer === this) { viewer = null; cameraOn = false; Camera.stop(); Talk.stop() }
         }
         override fun onPong(pong: NanoWSD.WebSocketFrame?) {}
         override fun onException(exception: IOException?) {

@@ -50,7 +50,9 @@ object Ptz {
                     "<PanTilt x=\"$x\" y=\"$y\" xmlns=\"http://www.onvif.org/ver10/schema\"/></Velocity></ContinuousMove>")
                 Thread.sleep(400)
                 Logger.add("PTZ", "camera nhận lệnh $dir")
-                call(ptz, "<Stop $ns><ProfileToken>$token</ProfileToken><PanTilt>true</PanTilt></Stop>")
+                // lệnh dừng mà hỏng thì camera quay mãi, nên thử lại một lần
+                val halt = "<Stop $ns><ProfileToken>$token</ProfileToken><PanTilt>true</PanTilt></Stop>"
+                runCatching { call(ptz, halt) }.getOrElse { call(ptz, halt) }
             } catch (e: Exception) {
                 Logger.add("PTZ", e.message ?: e.javaClass.simpleName)
                 runCatching { note("Không xoay được: ${e.message}") }
@@ -76,6 +78,7 @@ object Ptz {
             c.connectTimeout = 3000
             c.readTimeout = 3000
             c.doOutput = true
+            c.setRequestProperty("Connection", "close") // camera hay ngắt kết nối dùng lại
             c.setRequestProperty("Content-Type", "application/soap+xml; charset=utf-8")
             c.outputStream.use { it.write(xml.toByteArray()) }
             if (c.responseCode != 200) error("camera trả mã ${c.responseCode}")

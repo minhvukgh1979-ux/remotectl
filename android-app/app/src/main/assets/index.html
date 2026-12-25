@@ -38,13 +38,13 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <div><select id="res" aria-label="Độ phân giải"><option value="480">Mượt (480)</option><option value="720" selected>Vừa (720)</option><option value="1080">Nét (1080)</option></select><select id="size" aria-label="Cỡ xem"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select><button id="full">⛶ Toàn màn hình</button></div>
 <div class="pm">
 <section><div id="ptz" hidden><button data-p="left" aria-label="Xoay trái">◀</button><button data-p="up" aria-label="Xoay lên">▲</button><button data-p="down" aria-label="Xoay xuống">▼</button><button data-p="right" aria-label="Xoay phải">▶</button></div><button id="rec">⏺ Ghi video về máy tính</button></section>
-<section><h3>Phát hiện đối tượng</h3><p id="dst"></p><div id="det"></div><button id="dsave">Lưu cài đặt phát hiện</button></section>
-<section><h3>Âm thanh</h3><button id="hear">🔈 Nghe camera</button><button id="mic">🎤 Bật mic nói</button><p>Tiếng bạn nói phát ra loa điện thoại.</p></section>
+<section><h3>Phát hiện đối tượng</h3><p id="dst"></p><div id="det"></div><button id="dsave">Lưu cài đặt phát hiện</button><button id="rst">↺ Khôi phục mặc định</button></section>
+<section><h3>Âm thanh</h3><button id="hear">🔈 Nghe camera</button><button id="mic">🎤 Bật mic nói</button><button id="ptt" style="display:block;width:100%;min-height:64px;margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">🎙 Giữ để nói ra loa camera</button><p>“Bật mic nói” phát ra loa điện thoại. Nút giữ phát ra loa camera.</p></section>
 <section><h3>Lịch phát tiếng</h3><div id="snd"></div><button id="sndadd">+ Thêm lời đọc</button><button id="sndsave">Lưu lịch</button><p>Thêm tệp nhạc trên app điện thoại.</p></section>
 <section><h3>Đầu ghi trên điện thoại</h3><p id="recinfo">Đang đọc...</p><button id="hon">Bật/dừng ghi</button><button id="hsd">Đổi nơi lưu</button></section>
 <section><h3>Xem lại</h3><select id="hday" aria-label="Ngày"></select><select id="htime" aria-label="Giờ"></select><button id="hre">↻ Làm mới</button><div id="tl"></div><div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div><p id="now"></p><div id="ev"></div><video id="hvid" controls autoplay muted playsinline style="width:100%"></video></section>
 <section><h3>Kịch bản ghi</h3><label>Đang dùng <select id="sel"></select></label><div id="sc"></div><button id="scadd">+ Thêm từ mẫu</button><button id="scsave">Lưu kịch bản</button></section>
-<section><h3>Mẫu tự xoay camera</h3><div id="mv"></div><select id="tpl" aria-label="Mẫu có sẵn"></select><button id="mvadd">+ Lấy mẫu</button><button id="mvsave">Lưu mẫu</button><button id="mvstop">⏹ Dừng chạy thử</button><p id="mvnote" role="status"></p></section>
+<section><h3>Mẫu tự xoay camera</h3><div id="mv"></div><select id="tpl" aria-label="Mẫu có sẵn"></select><button id="mvadd">+ Lấy mẫu</button><button id="mvsave">Lưu mẫu</button><button id="mvstop">⏹ Dừng chạy thử</button><p>Quét toàn vùng: số nấc ngang <input id="sww" type="number" min="1" max="40" value="16" style="width:4.5em"> số nấc dọc <input id="swh" type="number" min="0" max="18" value="6" style="width:4.5em"> <button id="swadd">+ Tạo mẫu quét</button></p><p id="mvnote" role="status"></p></section>
 <section><h3>Dung lượng</h3><meter id="disk" min="0" max="1" value="0"></meter><p id="disktext"></p><p><label>Xóa khi còn trống dưới <select id="kg"></select></label> <label>mỗi đợt <select id="bn"></select></label></p><div id="days"></div></section>
 </div>
 <div class="pc">
@@ -75,7 +75,7 @@ $('go').onclick=()=>{
     const old=url;url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
     $('s').src=url;if(old)URL.revokeObjectURL(old);
   };
-  w.onclose=()=>{if(w!==ws)return;stopMic();stopRec();show(false);$('err').textContent='Sai mật khẩu hoặc mất kết nối';$('s').removeAttribute('src');findLink()};
+  w.onclose=()=>{if(w!==ws)return;stopMic();stopTalk();stopRec();show(false);$('err').textContent='Sai mật khẩu hoặc mất kết nối';$('s').removeAttribute('src');findLink()};
 };
 // mất kết nối thì hỏi ntfy xem máy đã có link mới chưa (tối đa 10 phút)
 let topic=null,finder=null;
@@ -163,7 +163,7 @@ function stopRec(){
 let cam=false;
 const setCam=on=>{cam=on;$('ptz').hidden=!on;document.body.classList.toggle('cam',on);
   $('tabm').setAttribute('aria-selected',on);$('tabc').setAttribute('aria-selected',!on);if(on)cmd({action:'rec'})};
-const openTab=on=>{if(on===cam)return;zooms.forEach(z=>z());if(on){cmd({action:'sounds'});cmd({action:'detect'})}else stopMic();stopRec();$('note').textContent='';cmd({action:'camera',on});setCam(on)};
+const openTab=on=>{if(on===cam)return;zooms.forEach(z=>z());if(on){cmd({action:'sounds'});cmd({action:'detect'})}else{stopMic();stopTalk()}stopRec();$('note').textContent='';cmd({action:'camera',on});setCam(on)};
 $('tabc').onclick=()=>openTab(false);$('tabm').onclick=()=>openTab(true);
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>cmd({action:'ptz',dir:b.dataset.p}));
 $('rec').onclick=()=>recorder?stopRec():startRec();
@@ -276,10 +276,10 @@ function drawScen(){
     const name=document.createElement('input');name.value=m.name;name.size=12;name.oninput=()=>{m.name=name.value;dirty=true};
     const wait=document.createElement('select');wait.append(...[10,30,60,120,300,600].map(n=>new Option('cách '+n+' giây',n)));
     wait.value=m.wait;wait.onchange=()=>{m.wait=+wait.value;dirty=true};
-    const steps=document.createElement('b');steps.textContent=m.steps||'(chưa có bước)';
+    const steps=document.createElement('b');steps.style.wordBreak='break-all';steps.textContent=m.steps||'(chưa có bước)';
     row.append(name,wait,document.createElement('br'),steps,document.createElement('br'));
     for(const a of ['←','↑','↓','→','⌫']){const k=document.createElement('button');k.textContent=a;
-      k.onclick=()=>{m.steps=a==='⌫'?m.steps.slice(0,-1):(m.steps+a).slice(0,40);dirty=true;drawScen()};row.append(k)}
+      k.onclick=()=>{m.steps=a==='⌫'?m.steps.slice(0,-1):(m.steps+a).slice(0,400);dirty=true;drawScen()};row.append(k)}
     const t=document.createElement('button');t.textContent='▶ Chạy thử';
     t.onclick=()=>{$('mvnote').textContent='Đang gửi...';cmd({action:'ptztest',steps:m.steps})};
     const x=document.createElement('button');x.textContent='Xóa mẫu';
@@ -298,6 +298,21 @@ $('scadd').onclick=()=>{if(!scen||scen.list.length>=10)return;
 $('kg').append(...[1,2,5,10,20].map(n=>new Option(n+' GB',n)));
 $('bn').append(...[1,2,5,10].map(n=>new Option(n+' đoạn cũ nhất',n)));
 $('kg').onchange=$('bn').onchange=e=>{cmd({action:'rec',keepGb:+$('kg').value,batch:+$('bn').value});e.target.blur()};
+function sweep(w,h){
+  w=Math.min(40,Math.max(1,Math.floor(w)||16));h=Math.min(18,Math.max(0,Math.floor(h)||0));
+  let s='←'.repeat(w)+'↑'.repeat(h),done=0,right=true;
+  for(;;){
+    s+=(right?'→':'←').repeat(w);
+    if(done>=h)return s;
+    const n=Math.min(3,h-done);s+='↓'.repeat(n);done+=n;right=!right;
+  }
+}
+$('swadd').onclick=()=>{
+  if(!scen)return;
+  if(scen.moves.length>=10){$('mvnote').textContent='Đã đủ 10 mẫu, xóa bớt một mẫu trước';return}
+  scen.moves.push({name:'Quét toàn vùng',wait:10,steps:sweep(+$('sww').value,+$('swh').value)});dirty=true;drawScen();
+  $('mvnote').textContent='Đã tạo, bấm Chạy thử rồi Lưu mẫu';
+};
 $('mvstop').onclick=()=>cmd({action:'ptztest',stop:true});
 $('mvsave').onclick=()=>scen&&saveScen();
 $('mvadd').onclick=()=>{if(!scen||scen.moves.length>=10)return;const t=templates[+$('tpl').value];if(!t)return;scen.moves.push({...t});dirty=true;drawScen()};
@@ -360,6 +375,7 @@ function showDet(m){
     l.append(label+' ',x);return l;
   }));
 }
+$('rst').onclick=()=>{if(confirm('Đưa cài đặt phát hiện, kịch bản, lịch phát tiếng và tự xóa về mặc định? Bản ghi vẫn giữ nguyên.')){cmd({action:'reset'});cmd({action:'detect'});cmd({action:'sounds'});$('dst').textContent='Đã khôi phục mặc định'}};
 $('dsave').onclick=()=>{if(cfg){cmd({action:'detect',set:cfg});$('dst').textContent='Đã lưu'}};
 function showEv(){
   const day=$('hday').value,list=(rs.events||[]).map(([t,n])=>({at:new Date(t).toLocaleString('sv').replace(' ','_').replace(/:/g,'-'),n})).filter(e=>e.at.startsWith(day));
@@ -378,7 +394,7 @@ function showEv(){
 $('hday').addEventListener('change',showEv);
 let ac=null,next=0,mic=null,snds=[];
 function playAudio(data){
-  if(!ac||!cam)return;
+  if(!ac||!cam||ptt)return;
   const d=new DataView(data),ch=d.getUint8(2),rate=d.getUint32(4),p=new Int16Array(data,8),n=p.length/ch;
   const b=ac.createBuffer(1,n,rate),out=b.getChannelData(0);
   for(let i=0;i<n;i++)out[i]=p[i*ch]/32768;
@@ -408,6 +424,42 @@ $('mic').onclick=async()=>{
     mic={stream,ctx};$('mic').textContent='⏹ Đang nói (bấm để tắt)';
   }catch(e){$('note').textContent='Không mở được mic. Cần mở trang bằng link https và cho phép micro.'}
 };
+// giữ nút để nói ra loa camera
+let ptt=null;
+function stopTalk(){
+  const t=ptt;if(!t)return;ptt=null;
+  if(t.stream)t.stream.getTracks().forEach(x=>x.stop());if(t.ctx)t.ctx.close();
+  cmd({action:'camtalk',on:false});$('ptt').textContent='🎙 Giữ để nói ra loa camera';
+}
+async function startTalk(){
+  if(ptt)return;
+  stopMic();
+  const t=ptt={};$('ptt').textContent='🔴 Đang nói, nhả ra để dừng';
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(ptt!==t)return stream.getTracks().forEach(x=>x.stop());// đã nhả trước khi mic mở
+    t.stream=stream;t.ctx=new AudioContext();
+    const node=t.ctx.createScriptProcessor(2048,1,1),step=t.ctx.sampleRate/8000;
+    let pos=0;
+    node.onaudioprocess=e=>{
+      if(ptt!==t)return;
+      const a=e.inputBuffer.getChannelData(0),o=[];
+      for(;pos<a.length;pos+=step){// lấy trung bình để tiếng đỡ rè
+        const i=Math.floor(pos),j=Math.min(a.length,Math.floor(pos+step));let s=0;
+        for(let k=i;k<j;k++)s+=a[k];
+        o.push(Math.max(-1,Math.min(1,s/Math.max(1,j-i)))*32767);
+      }
+      pos-=a.length;
+      cmd({action:'camtalk',d:btoa(String.fromCharCode(...new Uint8Array(Int16Array.from(o).buffer)))});
+    };
+    cmd({action:'camtalk',on:true});
+    t.ctx.createMediaStreamSource(stream).connect(node);node.connect(t.ctx.destination);
+  }catch(e){stopTalk();$('note').textContent='Không mở được mic. Cần mở trang bằng link https và cho phép micro.'}
+}
+$('ptt').onpointerdown=e=>{e.preventDefault();$('ptt').setPointerCapture(e.pointerId);startTalk()};
+$('ptt').onpointerup=$('ptt').onpointercancel=$('ptt').onlostpointercapture=stopTalk;
+$('ptt').oncontextmenu=e=>e.preventDefault();
+addEventListener('blur',stopTalk);
 function showSnd(){
   $('snd').replaceChildren(...snds.map((s,i)=>{
     const row=document.createElement('p');

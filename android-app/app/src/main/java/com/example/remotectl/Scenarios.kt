@@ -13,10 +13,34 @@ object Scenarios {
     val WAITS = listOf(10, 30, 60, 120, 300, 600)
     private fun pattern(name: String, wait: Int, steps: String) =
         JSONObject().put("name", name).put("wait", wait).put("steps", steps)
+    const val MAX_STEPS = 400
+
+    /**
+     * Quét zíc zắc cả vùng. across: số nấc từ hết trái sang hết phải, down: số nấc từ hết trên xuống hết dưới.
+     * Đầu mỗi lượt đẩy về góc trên bên trái; camera tự chặn ở cuối hành trình nên lỡ dư nấc cũng không sao.
+     */
+    fun sweep(across: Int, down: Int): String {
+        val w = across.coerceIn(1, 40)
+        val h = down.coerceIn(0, 18)
+        val s = StringBuilder("←".repeat(w)).append("↑".repeat(h))
+        var moved = 0
+        var right = true
+        while (true) {
+            s.append((if (right) "→" else "←").repeat(w))
+            if (moved >= h) break
+            val n = minOf(3, h - moved) // mỗi tầng cách nhau 3 nấc
+            s.append("↓".repeat(n))
+            moved += n
+            right = !right
+        }
+        return s.toString()
+    }
+
     private fun samples() = JSONArray().put(pattern("Quét ngang", 30, "←←→→→→←←"))
         .put(pattern("Quét dọc", 60, "↑↓↓↑"))
     /** Kho mẫu để tạo mẫu xoay mới. Mẫu nào đi hết một lượt cũng trở về hướng ban đầu. */
     fun templates() = samples()
+        .put(pattern("Quét toàn vùng", 10, sweep(16, 6)))
         .put(pattern("Quét bốn phía", 30, "←←↑→→→→↓←←"))
         .put(pattern("Nhìn hai bên", 120, "←←←→→→→→→←←←"))
         .put(pattern("Mẫu trống", 30, ""))
@@ -47,7 +71,7 @@ object Scenarios {
             val m = source.optJSONObject(i) ?: continue
             val wait = m.optInt("wait", 30)
             moves.put(pattern(m.optString("name").take(30).ifBlank { "Mẫu ${i + 1}" },
-                if (wait in WAITS) wait else 30, m.optString("steps").filter { it in "←→↑↓" }.take(40)))
+                if (wait in WAITS) wait else 30, m.optString("steps").filter { it in "←→↑↓" }.take(MAX_STEPS)))
         }
         val list = JSONArray()
         for (i in 0 until minOf(input.length(), 10)) {
@@ -97,10 +121,29 @@ object Scenarios {
 
     private fun addMove(c: Context) {
         val all = templates()
-        val names = Array(all.length()) { all.getJSONObject(it).getString("name") }
+        val names = Array(all.length()) { all.getJSONObject(it).getString("name") } + "Quét toàn vùng (tự nhập số nấc)"
         AlertDialog.Builder(c).setTitle("Lấy mẫu xoay").setItems(names) { _, i ->
-            editMove(c, load(c).getJSONArray("moves").length(), all.getJSONObject(i))
+            if (i == all.length()) askSweep(c)
+            else editMove(c, load(c).getJSONArray("moves").length(), all.getJSONObject(i))
         }.setNegativeButton("Hủy", null).show()
+    }
+
+    private fun askSweep(c: Context) {
+        val box = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
+        fun field(label: String, value: String) = EditText(c).apply {
+            box.addView(TextView(c).apply { text = label })
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(value)
+            box.addView(this)
+        }
+        val across = field("Số nấc từ hết trái sang hết phải", "16")
+        val down = field("Số nấc từ hết trên xuống hết dưới", "6")
+        AlertDialog.Builder(c).setTitle("Quét toàn vùng").setView(box)
+            .setPositiveButton("Tạo") { _, _ ->
+                editMove(c, load(c).getJSONArray("moves").length(), pattern("Quét toàn vùng", 10,
+                    sweep(across.text.toString().toIntOrNull() ?: 16, down.text.toString().toIntOrNull() ?: 6)))
+            }
+            .setNegativeButton("Hủy", null).show()
     }
 
     fun dialog(c: Context) {
@@ -114,7 +157,8 @@ object Scenarios {
             } } +
             "+ Thêm kịch bản từ mẫu" +
             (0 until o.getJSONArray("moves").length()).map { i -> o.getJSONArray("moves").getJSONObject(i)
-                .let { "↻ ${it.getString("name")} (${it.getInt("wait")} giây): ${it.getString("steps")}" } } +
+                .let { "↻ ${it.getString("name")} (${it.getInt("wait")} giây): " +
+                    it.getString("steps").let { s -> if (s.length > 20) "${s.length} bước" else s } } } +
             "+ Thêm mẫu xoay"
         val add = list.length() + 1
         AlertDialog.Builder(c).setTitle("Kịch bản ghi").setItems(rows.toTypedArray()) { _, i ->
@@ -190,7 +234,7 @@ object Scenarios {
         )) trial.addView(Button(c).apply { text = label; setOnClickListener { action() } },
             LinearLayout.LayoutParams(0, -2, 1f))
         box.addView(trial)
-        AlertDialog.Builder(c).setTitle("Mẫu tự xoay").setView(box)
+        AlertDialog.Builder(c).setTitle("Mẫu tự xoay").setView(ScrollView(c).apply { addView(box) })
             .setPositiveButton("Lưu") { _, _ ->
                 val o = load(c)
                 o.getJSONArray("moves").put(index, pattern(name.text.toString(),

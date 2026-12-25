@@ -20,6 +20,13 @@ object Logger {
         val old = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             add("CRASH", Log.getStackTraceString(e))
+            // bị văng thì tự tắt nhận dạng để mở lại không văng tiếp
+            runCatching {
+                val prefs = context.applicationContext.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
+                prefs.getString("detect", null)?.let {
+                    prefs.edit().putString("detect", org.json.JSONObject(it).put("on", false).toString()).commit()
+                }
+            }
             old?.uncaughtException(t, e)
         }
         add("APP", "bản ${BuildConfig.VERSION_CODE}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")

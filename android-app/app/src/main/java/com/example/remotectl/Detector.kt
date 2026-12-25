@@ -30,6 +30,37 @@ object Detector {
     @Volatile private var last = 0L
     @Volatile private var alive = 0L
     private var told = 0L
+    // camera chỉ chịu 2 kết nối (ghi hình + 1), nên lúc đang xem thì không mở thêm
+    @Volatile private var webLive = false
+    private var phoneLive = false
+    private var active: Pair<JSONObject, String>? = null
+
+    fun web(on: Boolean) { webLive = on; if (on) runCatching { check() } }
+    fun phone(on: Boolean) { phoneLive = on; if (on) runCatching { check() } }
+
+    /** Hình lấy từ phần xem trực tiếp trên web. */
+    fun feed(jpeg: ByteArray) {
+        if (!webLive) return
+        worker.post { runCatching { analyse(jpeg) }.onFailure { Logger.error("DETECT", it) } }
+    }
+
+    private fun gap(s: JSONObject) = if (s.getBoolean("follow")) minOf(s.getInt("ms"), 500) else s.getInt("ms")
+
+    private fun analyse(jpeg: ByteArray) {
+        val c = app ?: return
+        val (s, url) = active ?: return
+        val m = model ?: return
+        val now = SystemClock.elapsedRealtime()
+        alive = now
+        if (now - last < gap(s)) return
+        last = now
+        val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+        val seen = m.detect(BitmapImageBuilder(bitmap).build()).detections()
+        if (s.getBoolean("follow")) follow(s, url, seen.map { d -> d.boundingBox().let {
+            Triple(it.centerX() / bitmap.width, it.centerY() / bitmap.height, it.width() * it.height())
+        } })
+        seen.firstOrNull()?.let { found(c, s, it.categories()[0].categoryName()) }
+    }
     @Volatile var followedAt = 0L
     private var target: Pair<Float, Float>? = null // tâm đối tượng đang bám, tính theo tỉ lệ khung
     private var streak = 0
@@ -88,10 +119,11 @@ object Detector {
             url.isEmpty() -> "Chưa nhập địa chỉ camera"
             !inside -> "Ngoài khung giờ"
             hot -> "Tạm nghỉ vì máy nóng ($t°C)"
+            phoneLive -> "Tạm nghỉ khi đang xem camera trên điện thoại"
             else -> "Đang theo dõi, pin $t°C"
         }
-        val want = if (status.startsWith("Đang theo dõi")) s.toString() + url else ""
-        val stalled = want.isNotEmpty() && SystemClock.elapsedRealtime() - alive > 60_000
+        val want = if (status.startsWith("Đang theo dõi")) s.toString() + url + webLive else ""
+        val stalled = !webLive && want.isNotEmpty() && SystemClock.elapsedRealtime() - alive > 60_000
         if (want == running && !stalled) return
         release()
         running = want
@@ -110,6 +142,8 @@ object Detector {
             .setBaseOptions(BaseOptions.builder().setModelAssetPath("efficientdet_lite0.tflite").build())
             .setScoreThreshold(floatArrayOf(0.65f, 0.5f, 0.35f)[s.getInt("level").coerceIn(0, 2)])
             .setCategoryAllowlist(wanted).setMaxResults(5).build())
+        active = s to url
+        if (webLive) return // dùng hình của phần xem trực tiếp
         val p = ExoPlayer.Builder(c).build()
         player = p
         p.volume = 0f
@@ -118,23 +152,8 @@ object Detector {
             r.setOnImageAvailableListener({ source ->
                 runCatching {
                     source.acquireLatestImage()?.use { image ->
-                        val now = SystemClock.elapsedRealtime()
-                        alive = now
-                        // đang bám thì phân tích ít nhất 2 hình mỗi giây
-                        val gap = if (s.getBoolean("follow")) minOf(s.getInt("ms"), 500) else s.getInt("ms")
-                        if (now - last >= gap) {
-                            last = now
-                            val jpeg = Camera.jpeg(image)
-                            val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
-                            val seen = model?.detect(BitmapImageBuilder(bitmap).build())?.detections().orEmpty()
-                            if (s.getBoolean("follow")) {
-                                val points = seen.map { d -> d.boundingBox().let {
-                                    Triple(it.centerX() / bitmap.width, it.centerY() / bitmap.height, it.width() * it.height())
-                                } }
-                                follow(s, url, points)
-                            }
-                            seen.firstOrNull()?.let { found(c, s, it.categories()[0].categoryName()) }
-                        }
+                        alive = SystemClock.elapsedRealtime()
+                        if (alive - last >= gap(s)) analyse(Camera.jpeg(image))
                     }
                 }.onFailure { Logger.error("DETECT", it) }
             }, worker)

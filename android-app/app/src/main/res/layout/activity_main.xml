@@ -21,6 +21,8 @@
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <Button android:id="@+id/btnSettings" android:text="⚙ Cài đặt ghi và camera" android:textAllCaps="false"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnReset" android:text="↺ Khôi phục mặc định" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
         <Button android:visibility="gone" android:id="@+id/btnCamera" android:text="Địa chỉ camera" android:textAllCaps="false"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>

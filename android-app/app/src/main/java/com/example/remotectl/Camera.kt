@@ -34,6 +34,7 @@ object Camera {
 
     fun start(context: Context, url: String, note: (String) -> Unit) = main.post {
         release()
+        Detector.web(true) // nhận dạng nhả kết nối riêng trước khi mở xem trực tiếp
         val say = { s: String -> worker.post { runCatching { note(s) } }; Unit }
         try {
             val renderers = object : DefaultRenderersFactory(context) {
@@ -97,7 +98,7 @@ object Camera {
         }
     }
 
-    fun stop() { main.post { release() } }
+    fun stop() { main.post { release(); Detector.web(false) } }
 
     private fun release() {
         player?.release()
@@ -115,7 +116,9 @@ object Camera {
                     val now = System.currentTimeMillis()
                     if (now - last >= 80) { // tối đa 12 hình/giây
                         last = now
-                        HostServer.sendCamera(jpeg(image))
+                        val picture = jpeg(image)
+                        Detector.feed(picture)
+                        HostServer.sendCamera(picture)
                     }
                 }
             }.onFailure { Logger.error("CAMERA", it) }

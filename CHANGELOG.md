@@ -1,3 +1,5 @@
+- Mẫu xoay "Quét toàn vùng", chỉnh được số nấc ngang và dọc.
+- Giữ nút để nói ra loa camera, trên app và web (thử nghiệm).
 - Chạy thử mẫu xoay, kho mẫu xoay có sẵn, xóa được mẫu.
 - Mẫu tự xoay camera theo kịch bản (thử nghiệm). Giao diện gọn hơn.
 - Tùy chọn ngưỡng tự xóa bản cũ và số đoạn xóa mỗi đợt.

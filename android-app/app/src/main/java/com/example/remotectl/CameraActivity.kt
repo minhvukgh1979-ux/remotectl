@@ -52,13 +52,60 @@ class CameraActivity : AppCompatActivity() {
         row("Kết nối lại" to { play() }, "Gửi log" to { share() })
         row("🔊 Nghe / tắt tiếng" to { player?.let { it.volume = 1f - it.volume } }, "🎤 Thử mic" to { testMic() })
         row("⏰ Lịch phát tiếng" to { soundList() }, "🧠 Phát hiện" to { detectDialog() })
+        val talk = Button(this).apply { text = "🎙 Giữ để nói ra loa camera" }
+        talk.setOnTouchListener { v, e ->
+            when (e.action) {
+                android.view.MotionEvent.ACTION_DOWN -> { v.parent.requestDisallowInterceptTouchEvent(true); startTalk() }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> stopTalk()
+            }
+            true
+        }
+        root.addView(talk, LinearLayout.LayoutParams(-1, -2))
         Zoom.row(root, video, frame)
         setContentView(root)
     }
 
-    override fun onStart() { super.onStart(); play() }
+    override fun onStart() { super.onStart(); Detector.phone(true); play() }
 
-    override fun onStop() { Patrol.stopTest(); player?.release(); player = null; super.onStop() }
+    override fun onStop() { stopTalk(); Patrol.stopTest(); player?.release(); player = null; Detector.phone(false); super.onStop() }
+
+    @Volatile private var talking: java.util.concurrent.atomic.AtomicBoolean? = null
+
+    private fun startTalk() {
+        val mic = android.Manifest.permission.RECORD_AUDIO
+        if (checkSelfPermission(mic) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return requestPermissions(arrayOf(mic), 1)
+        stopTalk()
+        val held = java.util.concurrent.atomic.AtomicBoolean(true)
+        talking = held
+        player?.volume = 0f // tắt tiếng xem để khỏi vọng
+        status.text = "Đang mở loa camera..."
+        Talk.start(url) { s -> runOnUiThread { status.text = s } }
+        Thread {
+            runCatching {
+                val r = android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                    8000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, 6400)
+                try {
+                    r.startRecording()
+                    val data = ByteArray(640)
+                    while (held.get()) {
+                        val n = r.read(data, 0, data.size)
+                        if (n <= 0) break
+                        Talk.send(data.copyOf(n))
+                    }
+                } finally { r.release() }
+            }.onFailure { Logger.error("TALK", it) }
+            // bấm lại ngay thì lượt mới đang dùng kênh, không đóng
+            if (talking === held || talking == null) Talk.stop()
+        }.start()
+    }
+
+    private fun stopTalk() {
+        val held = talking ?: return
+        talking = null
+        held.set(false)
+        status.text = "Đã nhả nút"
+    }
 
     private fun testMic() {
         val mic = android.Manifest.permission.RECORD_AUDIO
