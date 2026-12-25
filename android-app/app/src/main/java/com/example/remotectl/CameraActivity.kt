@@ -48,13 +48,98 @@ class CameraActivity : AppCompatActivity() {
             Ptz.move(url, dir) { s -> runOnUiThread { status.text = s } }
         }
         row("◀" to { move("left") }, "▲" to { move("up") }, "▼" to { move("down") }, "▶" to { move("right") })
+        row("▶ Thử mẫu xoay" to { tryPattern() }, "⏹ Dừng thử" to { Patrol.stopTest() })
         row("Kết nối lại" to { play() }, "Gửi log" to { share() })
+        row("🔊 Nghe / tắt tiếng" to { player?.let { it.volume = 1f - it.volume } }, "🎤 Thử mic" to { testMic() })
+        row("⏰ Lịch phát tiếng" to { soundList() })
+        Zoom.row(root, video, frame)
         setContentView(root)
     }
 
     override fun onStart() { super.onStart(); play() }
 
-    override fun onStop() { player?.release(); player = null; super.onStop() }
+    override fun onStop() { Patrol.stopTest(); player?.release(); player = null; super.onStop() }
+
+    private fun testMic() {
+        val mic = android.Manifest.permission.RECORD_AUDIO
+        if (checkSelfPermission(mic) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return requestPermissions(arrayOf(mic), 1)
+        status.text = "Đang thu 3 giây, hãy nói..."
+        Thread {
+            runCatching {
+                val data = ByteArray(8000 * 2 * 3)
+                val r = android.media.AudioRecord(1, 8000, 16, 2, data.size)
+                r.startRecording()
+                var n = 0
+                while (n < data.size) { val k = r.read(data, n, data.size - n); if (k <= 0) break; n += k }
+                r.release()
+                runOnUiThread { status.text = "Đang phát lại" }
+                Sounds.talk(android.util.Base64.encodeToString(data, 0))
+            }.onFailure { Logger.error("SOUND", it) }
+        }.start()
+    }
+
+    private fun soundList() {
+        val a = Sounds.load(this)
+        val names = Array(a.length()) { a.getJSONObject(it).optString("name") } + arrayOf("+ Thêm lời đọc", "+ Thêm nhạc")
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Lịch phát tiếng").setItems(names) { _, i ->
+            when (i) {
+                a.length() -> edit(-1, org.json.JSONObject().put("name", "Lời nhắc").put("say", "Xin chào"))
+                a.length() + 1 -> startActivityForResult(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("audio/*"), 2)
+                else -> edit(i, a.getJSONObject(i))
+            }
+        }.show()
+    }
+
+    private fun edit(i: Int, s: org.json.JSONObject) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 0, 40, 0) }
+        fun field(label: String, value: String) = android.widget.EditText(this).also {
+            box.addView(TextView(this).apply { text = label })
+            it.setText(value)
+            box.addView(it)
+        }
+        val name = field("Tên", s.optString("name"))
+        val say = if (s.optString("file").isEmpty()) field("Chữ cần đọc", s.optString("say")) else null
+        val every = field("Lặp mỗi (phút)", s.optInt("every", 60).toString())
+        val from = field("Từ giờ (0-23)", s.optInt("from", 6).toString())
+        val to = field("Đến giờ (1-24)", s.optInt("to", 22).toString())
+        val on = android.widget.CheckBox(this).apply { text = "Bật"; isChecked = s.optBoolean("on", true) }
+        box.addView(on)
+        fun read() = s.put("name", name.text.toString()).put("every", every.text.toString().toIntOrNull() ?: 60)
+            .put("from", from.text.toString().toIntOrNull() ?: 6).put("to", to.text.toString().toIntOrNull() ?: 22)
+            .put("on", on.isChecked).also { o -> say?.let { o.put("say", it.text.toString()) } }
+        fun store(delete: Boolean) {
+            val a = Sounds.load(this)
+            if (delete) { if (i >= 0) a.remove(i) } else if (i >= 0) a.put(i, read()) else a.put(read())
+            Sounds.save(this, a)
+            RecordService.sync(this)
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this).setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Lưu") { _, _ -> store(false) }
+            .setNegativeButton("Xóa") { _, _ -> store(true) }
+            .setNeutralButton("Lưu và nghe thử") { _, _ -> store(false); Sounds.play(this, read()) }.show()
+    }
+
+    override fun onActivityResult(code: Int, result: Int, data: android.content.Intent?) {
+        super.onActivityResult(code, result, data)
+        val uri = data?.data ?: return
+        if (code != 2 || result != RESULT_OK) return
+        runCatching {
+            val file = "nhac_" + System.currentTimeMillis()
+            contentResolver.openInputStream(uri)!!.use { input ->
+                java.io.File(Sounds.dir(this), file).outputStream().use { input.copyTo(it) }
+            }
+            edit(-1, org.json.JSONObject().put("name", "Nhạc").put("file", file))
+        }.onFailure { Logger.error("SOUND", it) }
+    }
+
+    private fun tryPattern() {
+        val moves = Scenarios.load(this).getJSONArray("moves")
+        val names = Array(moves.length()) { moves.getJSONObject(it).getString("name") }
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Chạy thử mẫu xoay").setItems(names) { _, i ->
+            Patrol.test(url, moves.getJSONObject(i).getString("steps")) { s -> status.text = s }
+        }.setNegativeButton("Đóng", null).show()
+    }
 
     private fun play() {
         player?.release()

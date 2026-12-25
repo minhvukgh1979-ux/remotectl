@@ -14,7 +14,10 @@ object Ptz {
     @Volatile var manualAt = 0L
 
     fun move(rtsp: String, dir: String, auto: Boolean = false, note: (String) -> Unit) {
-        if (!auto) manualAt = System.currentTimeMillis()
+        if (!auto) {
+            manualAt = System.currentTimeMillis()
+            Patrol.stopTest() // bấm tay thì ngừng chạy thử
+        }
         val (x, y) = when (dir) {
             "left" -> -0.5 to 0.0
             "right" -> 0.5 to 0.0

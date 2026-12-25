@@ -50,7 +50,9 @@ class PlaybackActivity : AppCompatActivity() {
         pick.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
             days.map { d -> "${date(d)} (${gb(all.filter { it.name.startsWith(d) }.sumOf { it.length() })})" })
         root.addView(pick)
-        root.addView(PlayerView(this).also { it.player = player },
+        val pv = PlayerView(this).also { it.player = player }
+        Zoom.row(root, pv.videoSurfaceView!!, pv)
+        root.addView(pv,
             LinearLayout.LayoutParams(-1, resources.displayMetrics.widthPixels * 9 / 16))
         now = text(if (all.isEmpty()) "Chưa có đoạn ghi nào" else "Chạm vào dòng thời gian hoặc danh sách để xem")
         line = Timeline(this)

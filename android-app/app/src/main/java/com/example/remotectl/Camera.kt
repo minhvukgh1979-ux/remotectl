@@ -9,6 +9,13 @@ import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import java.nio.ByteBuffer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -29,7 +36,11 @@ object Camera {
         release()
         val say = { s: String -> worker.post { runCatching { note(s) } }; Unit }
         try {
-            val p = ExoPlayer.Builder(context).build()
+            val renderers = object : DefaultRenderersFactory(context) {
+                override fun buildAudioSink(c: Context, float: Boolean, params: Boolean): AudioSink =
+                    DefaultAudioSink.Builder(c).setAudioProcessors(arrayOf<AudioProcessor>(TeeAudioProcessor(tap))).build()
+            }
+            val p = ExoPlayer.Builder(context, renderers).build()
             player = p
             // vẫn nhận kênh tiếng (tắt đi thì thư viện RTSP bị văng), chỉ tắt âm lượng
             p.volume = 0f
@@ -58,6 +69,31 @@ object Camera {
             say("Đang kết nối camera...")
         } catch (e: Exception) {
             say("Không mở được camera, kiểm tra địa chỉ")
+        }
+    }
+
+    private val tap = object : TeeAudioProcessor.AudioBufferSink {
+        private var rate = 8000
+        private var channels = 1
+        private var pcm16 = false
+        private val out = ByteArrayOutputStream()
+        override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
+            rate = sampleRateHz
+            channels = channelCount
+            pcm16 = encoding == C.ENCODING_PCM_16BIT
+            out.reset()
+        }
+        override fun handleBuffer(buffer: ByteBuffer) {
+            if (!pcm16) return
+            val bytes = ByteArray(buffer.remaining())
+            buffer.get(bytes)
+            out.write(bytes)
+            if (out.size() >= rate * channels * 2 / 5) {
+                val packet = ByteBuffer.allocate(8 + out.size()).put('A'.code.toByte()).put('U'.code.toByte())
+                    .put(channels.toByte()).put(0).putInt(rate).put(out.toByteArray()).array()
+                out.reset()
+                worker.post { HostServer.sendCamera(packet) }
+            }
         }
     }
 

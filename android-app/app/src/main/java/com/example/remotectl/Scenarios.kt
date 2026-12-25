@@ -15,6 +15,11 @@ object Scenarios {
         JSONObject().put("name", name).put("wait", wait).put("steps", steps)
     private fun samples() = JSONArray().put(pattern("Quét ngang", 30, "←←→→→→←←"))
         .put(pattern("Quét dọc", 60, "↑↓↓↑"))
+    /** Kho mẫu để tạo mẫu xoay mới. Mẫu nào đi hết một lượt cũng trở về hướng ban đầu. */
+    fun templates() = samples()
+        .put(pattern("Quét bốn phía", 30, "←←↑→→→→↓←←"))
+        .put(pattern("Nhìn hai bên", 120, "←←←→→→→→→←←←"))
+        .put(pattern("Mẫu trống", 30, ""))
 
     fun move(c: Context): JSONObject? {
         val i = active(c)?.optInt("move", -1) ?: -1
@@ -79,12 +84,34 @@ object Scenarios {
     private fun describe(s: JSONObject) = "${s.getString("name")}: ${s.getString("from")}–${s.getString("to")}, " +
         if (s.getBoolean("rec")) "đoạn ${s.getInt("min")} phút" else "không ghi"
 
+    private fun removeMove(c: Context, index: Int) {
+        val o = load(c)
+        o.getJSONArray("moves").remove(index)
+        val list = o.getJSONArray("list")
+        for (i in 0 until list.length()) list.getJSONObject(i).let {
+            val move = it.optInt("move", -1)
+            if (move == index) it.put("move", -1) else if (move > index) it.put("move", move - 1)
+        }
+        save(c, o)
+    }
+
+    private fun addMove(c: Context) {
+        val all = templates()
+        val names = Array(all.length()) { all.getJSONObject(it).getString("name") }
+        AlertDialog.Builder(c).setTitle("Lấy mẫu xoay").setItems(names) { _, i ->
+            editMove(c, load(c).getJSONArray("moves").length(), all.getJSONObject(i))
+        }.setNegativeButton("Hủy", null).show()
+    }
+
     fun dialog(c: Context) {
         val o = load(c)
         val list = o.getJSONArray("list")
         val sel = o.optInt("sel", -1)
         val rows = listOf((if (sel < 0) "✔ " else "") + "Tự động theo giờ") +
-            (0 until list.length()).map { (if (sel == it) "✔ " else "") + describe(list.getJSONObject(it)) } +
+            (0 until list.length()).map { i -> list.getJSONObject(i).let { s ->
+                val move = o.getJSONArray("moves").optJSONObject(s.optInt("move", -1))?.getString("name")
+                (if (sel == i) "✔ " else "") + describe(s) + (if (move == null) "" else ", xoay: $move")
+            } } +
             "+ Thêm kịch bản từ mẫu" +
             (0 until o.getJSONArray("moves").length()).map { i -> o.getJSONArray("moves").getJSONObject(i)
                 .let { "↻ ${it.getString("name")} (${it.getInt("wait")} giây): ${it.getString("steps")}" } } +
@@ -94,7 +121,7 @@ object Scenarios {
             when (i) {
                 0 -> { save(c, o.put("sel", -1)); dialog(c) }
                 add -> edit(c, list.length(), item("Kịch bản mới", "00:00", "00:00"))
-                rows.lastIndex -> editMove(c, o.getJSONArray("moves").length(), pattern("Mẫu mới", 30, "←→"))
+                rows.lastIndex -> addMove(c)
                 in 1 until add -> edit(c, i - 1, list.getJSONObject(i - 1))
                 else -> editMove(c, i - add - 1, o.getJSONArray("moves").getJSONObject(i - add - 1))
             }
@@ -154,6 +181,15 @@ object Scenarios {
             setOnClickListener { steps.text = if (a == "⌫") steps.text.dropLast(1) else "${steps.text}$a" }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         box.addView(row)
+        val trial = LinearLayout(c)
+        val note = { s: String -> Toast.makeText(c, s, Toast.LENGTH_SHORT).show() }
+        val url = prefs(c).getString("rtsp", "").orEmpty()
+        for ((label, action) in listOf<Pair<String, () -> Unit>>(
+            "▶ Chạy thử" to { Patrol.test(url, steps.text.toString(), note) },
+            "⏹ Dừng thử" to { Patrol.stopTest() }
+        )) trial.addView(Button(c).apply { text = label; setOnClickListener { action() } },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        box.addView(trial)
         AlertDialog.Builder(c).setTitle("Mẫu tự xoay").setView(box)
             .setPositiveButton("Lưu") { _, _ ->
                 val o = load(c)
@@ -162,6 +198,12 @@ object Scenarios {
                 save(c, o)
                 dialog(c)
             }
-            .setNegativeButton("Hủy", null).show()
+            .setNeutralButton("Xóa mẫu") { _, _ ->
+                if (index < load(c).getJSONArray("moves").length()) removeMove(c, index)
+                dialog(c)
+            }
+            .setNegativeButton("Hủy", null)
+            .setOnDismissListener { Patrol.stopTest() }
+            .show()
     }
 }

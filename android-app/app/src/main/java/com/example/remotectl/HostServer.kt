@@ -94,7 +94,7 @@ object HostServer {
             o.put("files", org.json.JSONArray(list.map { it.name }))
                 .put("sizes", org.json.JSONArray(list.map { it.length() }))
                 .put("lens", org.json.JSONArray(list.map { Recorder.length(it) }))
-                .put("scen", Scenarios.load(c))
+                .put("scen", Scenarios.load(c)).put("templates", Scenarios.templates())
                 .put("keepGb", Recorder.keepGb(c)).put("batch", Recorder.batch(c))
                 .put("free", dir.usableSpace).put("total", dir.totalSpace)
         }.toString()
@@ -181,6 +181,22 @@ object HostServer {
                         if (cameraOn) Ptz.move(prefs?.getString("rtsp", "").orEmpty(), msg.optString("dir")) { s ->
                             send(JSONObject().put("type", "note").put("text", s).toString())
                         }
+                    }
+                    else if (msg.optString("action") == "ptztest") {
+                        if (msg.optBoolean("stop")) Patrol.stopTest()
+                        else Patrol.test(prefs?.getString("rtsp", "").orEmpty(),
+                            msg.optString("steps").filter { it in "←→↑↓" }.take(40)) { s ->
+                            // không được gửi mạng trên luồng chính
+                            Thread { runCatching {
+                                send(JSONObject().put("type", "note").put("text", s).toString())
+                            } }.start()
+                        }
+                    }
+                    else if (msg.optString("action") == "talk") Sounds.talk(msg.optString("d"))
+                    else if (msg.optString("action") == "sounds") app?.let { c ->
+                        msg.optJSONArray("save")?.let { Sounds.save(c, it) }
+                        msg.optJSONObject("test")?.let { Sounds.play(c, it) }
+                        send(JSONObject().put("type", "sounds").put("items", Sounds.load(c)).toString())
                     }
                     else if (msg.optString("action") == "device") {
                         app?.let { c -> Device.handle(c, msg) { s -> runCatching { send(s) } } }

@@ -1,3 +1,4 @@
+- Chạy thử mẫu xoay, kho mẫu xoay có sẵn, xóa được mẫu.
 - Mẫu tự xoay camera theo kịch bản (thử nghiệm). Giao diện gọn hơn.
 - Tùy chọn ngưỡng tự xóa bản cũ và số đoạn xóa mỗi đợt.
 - Kịch bản ghi theo giờ (Ban ngày, Ban đêm, tự thêm), chọn độ dài mỗi đoạn.
