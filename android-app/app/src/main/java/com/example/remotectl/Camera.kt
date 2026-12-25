@@ -9,7 +9,6 @@ import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -32,8 +31,8 @@ object Camera {
         try {
             val p = ExoPlayer.Builder(context).build()
             player = p
-            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            // vẫn nhận kênh tiếng (tắt đi thì thư viện RTSP bị văng), chỉ tắt âm lượng
+            p.volume = 0f
             surface(p, 640, 360)
             p.addListener(object : Player.Listener {
                 override fun onVideoSizeChanged(size: VideoSize) {
