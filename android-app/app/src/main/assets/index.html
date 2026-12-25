@@ -7,8 +7,8 @@ select,input,button{font-size:16px;padding:8px;margin:3px}body{overflow:auto}:fu
 <div id="app" hidden>
 <div><label>Độ phân giải <select id="res"><option value="480">Thấp (480) – mượt</option><option value="720" selected>Vừa (720)</option><option value="1080">Cao (1080) – nét</option></select></label>
 <label>Cỡ xem <select id="size"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select></label></div>
-<p id="st">Chưa kết nối</p><div id="speed"></div><img id="s" draggable="false" alt="">
-<div><button id="cam">📷 Camera</button><span id="ptz" hidden><button data-p="left">◀</button><button data-p="up">▲</button><button data-p="down">▼</button><button data-p="right">▶</button></span><button id="rec">⏺ Ghi video</button><button id="full">⛶ Toàn màn hình</button><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></div>
+<div id="devbox" hidden style="text-align:left"><pre id="devinfo" style="white-space:pre-wrap;overflow:auto;font-size:12px"></pre><div id="devapps"></div></div><p id="st">Chưa kết nối</p><div id="speed"></div><img id="s" draggable="false" alt="">
+<div><button id="dev">📊 Máy</button><button id="cam">📷 Camera</button><span id="ptz" hidden><button data-p="left">◀</button><button data-p="up">▲</button><button data-p="down">▼</button><button data-p="right">▶</button></span><button id="rec">⏺ Ghi video</button><button id="full">⛶ Toàn màn hình</button><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></div>
 <div><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></div>
 <textarea id="clip" rows="3" style="width:min(90%,500px)" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea>
 <div><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button> <span id="note"></span></div>
@@ -25,7 +25,7 @@ $('go').onclick=()=>{
   w.onopen=()=>w.send(JSON.stringify({type:'auth',token:$('pw').value.trim()}));
   w.onmessage=e=>{
     if(typeof e.data==='string'){const m=JSON.parse(e.data);
-      if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality()}return}
+      if(m.type==='device')showDev(m);else if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality()}return}
     frames++;bytes+=e.data.size;
     const old=url;url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
     $('s').src=url;if(old)URL.revokeObjectURL(old);
@@ -152,6 +152,12 @@ function gotClip(t){
   navigator.clipboard?.writeText(t).then(()=>$('note').textContent='Đã copy vào máy tính')
     .catch(()=>$('note').textContent='Bôi đen ô chữ rồi Ctrl+C');
 }
+function showDev(m){$('devinfo').textContent=m.info;const box=$('devapps');box.textContent='';
+  for(const a of m.apps){const row=document.createElement('p');row.append((a.on?'🟢 ':'⚪ ')+a.n+' ('+a.p+') ');
+    const add=(label,op)=>{const b=document.createElement('button');b.textContent=label;
+      b.onclick=()=>{if(confirm(label+' '+a.n+'?'))cmd({action:'device',op,p:a.p})};row.append(b)};
+    if(a.stop)add('Buộc dừng','stop');if(a.off)add(a.on?'Tắt':'Bật',a.on?'disable':'enable');box.append(row)}}
+$('dev').onclick=()=>{const b=$('devbox');b.hidden=!b.hidden;if(!b.hidden){$('devinfo').textContent='Đang đọc...';cmd({action:'device'})}};
 $('copy').onclick=()=>cmd({action:'getclip'});
 $('paste').onclick=async()=>{
   // ô trống thì lấy luôn từ bộ nhớ tạm của máy tính

@@ -125,6 +125,7 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("OK", null)
                 .show()
         }
+        findViewById<Button>(R.id.btnClean).setOnClickListener { Cleaner.open(this) }
         if (auto) resumeServer()
         findViewById<Button>(R.id.btnStop).setOnClickListener {
             stopService(Intent(this, CaptureService::class.java))

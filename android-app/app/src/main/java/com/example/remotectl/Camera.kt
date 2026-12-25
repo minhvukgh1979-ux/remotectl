@@ -66,8 +66,9 @@ object Camera {
     private fun release() {
         player?.release()
         player = null
-        reader?.close()
+        val old = reader
         reader = null
+        worker.post { old?.close() }
     }
 
     private fun surface(p: ExoPlayer, w: Int, h: Int) {
@@ -84,8 +85,9 @@ object Camera {
             }.onFailure { Logger.error("CAMERA", it) }
         }, worker)
         p.setVideoSurface(r.surface)
-        reader?.close()
+        val old = reader
         reader = r
+        worker.post { old?.close() }
     }
 
     private fun jpeg(image: Image): ByteArray {

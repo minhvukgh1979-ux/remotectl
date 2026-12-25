@@ -108,7 +108,9 @@ class CaptureService : Service() {
                     val frame = last
                     val width = HostServer.width
                     // gửi khi có hình mới hoặc khi người xem đổi độ phân giải
-                    if (frame != null && (image != null || width != sentWidth)) {
+                    if (!HostServer.wantsScreen) {
+                        sentWidth = 0 // gửi lại ngay khi có người xem
+                    } else if (frame != null && (image != null || width != sentWidth)) {
                         sentWidth = width
                         val scaled = if (width >= frame.width) frame else
                             Bitmap.createScaledBitmap(frame, width, frame.height * width / frame.width, true)

@@ -81,6 +81,8 @@ object HostServer {
         Thread { runCatching { v.close(CloseCode.NormalClosure, "password", false) } }.start()
     }
 
+    val wantsScreen get() = viewer != null && !cameraOn
+
     fun sendFrame(jpeg: ByteArray) {
         lastFrame = jpeg
         if (!cameraOn) send(jpeg)
@@ -136,6 +138,9 @@ object HostServer {
                             send(JSONObject().put("type", "note").put("text", s).toString())
                         }
                     }
+                    else if (msg.optString("action") == "device") {
+                        app?.let { c -> Device.handle(c, msg) { s -> runCatching { send(s) } } }
+                    }
                     else if (msg.optString("action") == "ping") send(JSONObject().put("type", "pong").put("t", msg.optLong("t")).toString())
                     else if (msg.optString("action") == "update") {
                         app?.let { c ->
@@ -162,6 +167,16 @@ object HostServer {
                     } else {
                         Logger.add("CMD", msg.optString("action") + if (onCommand == null) " (Trợ năng chưa bật)" else "")
                         if (!cameraOn) onCommand?.invoke(msg)
+                        else if (msg.optString("action") == "swipe") {
+                            val dx = msg.optDouble("x2") - msg.optDouble("x1")
+                            val dy = msg.optDouble("y2") - msg.optDouble("y1")
+                            val dir = if (Math.abs(dx) > Math.abs(dy)) { if (dx > 0) "right" else "left" }
+                                else { if (dy > 0) "down" else "up" }
+                            Logger.add("PTZ", "vuốt $dir")
+                            Ptz.move(prefs?.getString("rtsp", "").orEmpty(), dir) { s ->
+                                send(JSONObject().put("type", "note").put("text", s).toString())
+                            }
+                        }
                     }
                 } else if (ok && msg.optString("type") == "auth" && checkToken(msg.optString("token"), password)) {
                     cameraOn = false
