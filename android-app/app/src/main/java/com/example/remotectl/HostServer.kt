@@ -11,15 +11,34 @@ import java.net.InetAddress
 /** Web page + WebSocket server chạy ngay trong app, cổng 8080. */
 object HostServer {
     const val PORT = 8080
+    @Volatile var width = 720
+        private set
     @Volatile var onCommand: ((JSONObject) -> Unit)? = null
     @Volatile private var viewer: NanoWSD.WebSocket? = null
     @Volatile private var lastFrame: ByteArray? = null
     private var server: NanoWSD? = null
+    private var prefs: android.content.SharedPreferences? = null
+
+    private fun history() = org.json.JSONArray(prefs?.getString("log", "[]") ?: "[]")
+
+    /** Giữ 100 lần đăng nhập gần nhất, mới nhất ở đầu. */
+    @Synchronized private fun record(ok: Boolean, ip: String, device: String) {
+        val old = history()
+        val list = org.json.JSONArray().put(
+            JSONObject().put("t", System.currentTimeMillis()).put("ok", ok)
+                .put("ip", ip).put("ua", device.take(200))
+        )
+        for (i in 0 until minOf(old.length(), 99)) list.put(old.get(i))
+        prefs?.edit()?.putString("log", list.toString())?.apply()
+    }
     private var fails = 0
+    @Volatile var password = ""
     private var lockedUntil = 0L
 
     fun start(context: Context, token: String) {
         stop()
+        password = token
+        prefs = context.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
         val page = context.assets.open("index.html").bufferedReader().use { it.readText() }
         server = object : NanoWSD(PORT) {
             override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response =
@@ -28,7 +47,7 @@ object HostServer {
                 else newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, "text/plain", "forbidden")
 
             override fun openWebSocket(handshake: NanoHTTPD.IHTTPSession): NanoWSD.WebSocket =
-                Client(handshake, token)
+                Client(handshake)
         }.also { it.start(0) } // 0 = không ngắt kết nối khi rảnh
     }
 
@@ -49,6 +68,13 @@ object HostServer {
         return false
     }
 
+    fun changePassword(value: String) {
+        password = value
+        val v = viewer ?: return
+        viewer = null
+        Thread { runCatching { v.close(CloseCode.NormalClosure, "password", false) } }.start()
+    }
+
     fun sendFrame(jpeg: ByteArray) {
         lastFrame = jpeg
         val v = viewer ?: return
@@ -62,19 +88,29 @@ object HostServer {
         lastFrame = null
     }
 
-    private class Client(h: NanoHTTPD.IHTTPSession, private val token: String) : NanoWSD.WebSocket(h) {
+    private class Client(h: NanoHTTPD.IHTTPSession) : NanoWSD.WebSocket(h) {
         private val ok = allowed(h.remoteIpAddress)
+        // qua đường hầm thì IP thật nằm trong header của Cloudflare
+        private val ip = h.headers["cf-connecting-ip"]
+            ?.takeIf { InetAddress.getByName(h.remoteIpAddress).isLoopbackAddress }
+            ?: h.remoteIpAddress
+        private val device = h.headers["user-agent"] ?: "?"
         override fun onOpen() {}
         override fun onMessage(message: NanoWSD.WebSocketFrame) {
             try {
                 val msg = JSONObject(message.textPayload)
                 if (viewer === this) {
-                    onCommand?.invoke(msg)
-                } else if (ok && msg.optString("type") == "auth" && checkToken(msg.optString("token"), token)) {
+                    if (msg.optString("action") == "quality") width = msg.optInt("w", 720).coerceIn(360, 1080)
+                    else if (msg.optString("action") == "ping") send(JSONObject().put("type", "pong").put("t", msg.optLong("t")).toString())
+                    else onCommand?.invoke(msg)
+                } else if (ok && msg.optString("type") == "auth" && checkToken(msg.optString("token"), password)) {
                     viewer = this
+                    record(true, ip, device)
                     send("{\"type\":\"ok\"}")
+                    send(JSONObject().put("type", "log").put("items", history()).toString())
                     lastFrame?.let { send(it) }
                 } else {
+                    record(false, ip, device)
                     close(CloseCode.PolicyViolation, "auth", false)
                 }
             } catch (e: Exception) { /* bỏ qua gói lỗi */ }

@@ -1,2 +1,7 @@
-- Server chạy ngay trên điện thoại, có địa chỉ công khai.
-- App tự báo khi có bản mới.
+- Chọn độ phân giải và cỡ xem trên trang web.
+- Thêm nút toàn màn hình.
+- Hiện độ trễ và tốc độ trên trang web.
+- Cuộn chuột để cuộn màn hình điện thoại.
+- Lịch sử đăng nhập trên trang web.
+- Màn hình đăng nhập riêng, tự đặt được mật khẩu.
+- Ghi video màn hình từ trang web.

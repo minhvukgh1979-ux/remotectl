@@ -15,8 +15,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: SharedPreferences
 
-    private val token: String by lazy {
-        prefs.getString("auto_token", null) ?: run {
+    private val token: String get() {
+        return prefs.getString("auto_token", null) ?: run {
             val chars = "abcdefghjkmnpqrstuvwxyz23456789"
             val rnd = java.security.SecureRandom()
             val t = (1..12).map { chars[rnd.nextInt(chars.length)] }.joinToString("")
@@ -68,6 +68,24 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btnOpenAccessibility).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        findViewById<Button>(R.id.btnPassword).setOnClickListener {
+            val input = android.widget.EditText(this)
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Mật khẩu mới (ít nhất 8 ký tự)")
+                .setView(input)
+                .setPositiveButton("Lưu") { _, _ ->
+                    val value = input.text.toString().trim()
+                    val ok = value.length >= 8
+                    if (ok) {
+                        prefs.edit().putString("auto_token", value).apply()
+                        HostServer.changePassword(value)
+                        showStatus()
+                    }
+                    android.widget.Toast.makeText(this, if (ok) "Đã đổi mật khẩu" else "Quá ngắn, chưa đổi", android.widget.Toast.LENGTH_LONG).show()
+                }
+                .setNegativeButton("Hủy", null)
+                .show()
         }
         findViewById<Button>(R.id.btnStop).setOnClickListener {
             stopService(Intent(this, CaptureService::class.java))

@@ -1,11 +1,17 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RemoteCtl</title>
 <style>body{margin:0;padding:8px;font-family:system-ui;background:#111;color:#eee;text-align:center}
-input,button{font-size:16px;padding:8px;margin:3px}#s{max-width:100%;max-height:75vh;touch-action:none;user-select:none}</style>
-<div id="login"><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Kết nối</button></div>
-<p id="st">Chưa kết nối</p><img id="s" draggable="false" alt="">
-<div><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></div>
+select,input,button{font-size:16px;padding:8px;margin:3px}body{overflow:auto}:fullscreen #st{display:none}
+#s{width:min(100%,calc((100vh - 130px)*var(--r,.625)));height:auto;touch-action:none;user-select:none}</style>
+<div id="login" style="margin-top:25vh"><h2>🔒 Đăng nhập RemoteCtl</h2><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Đăng nhập</button><p id="err"></p></div>
+<div id="app" hidden>
+<div><label>Độ phân giải <select id="res"><option value="480">Thấp (480) – mượt</option><option value="720" selected>Vừa (720)</option><option value="1080">Cao (1080) – nét</option></select></label>
+<label>Cỡ xem <select id="size"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select></label></div>
+<p id="st">Chưa kết nối</p><div id="speed"></div><img id="s" draggable="false" alt="">
+<div><button id="rec">⏺ Ghi video</button><button id="full">⛶ Toàn màn hình</button><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></div>
 <div><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button></div>
+<details style="text-align:left;font-size:13px"><summary>Lịch sử đăng nhập</summary><ul id="log"></ul></details>
+</div>
 <script>
 const $=id=>document.getElementById(id);let ws,start,url;
 const cmd=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
@@ -14,12 +20,16 @@ $('go').onclick=()=>{
   const w=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);w.binaryType='blob';
   w.onopen=()=>w.send(JSON.stringify({type:'auth',token:$('pw').value.trim()}));
   w.onmessage=e=>{
-    if(typeof e.data==='string'){$('st').textContent='Đã kết nối';return}
+    if(typeof e.data==='string'){const m=JSON.parse(e.data);
+      if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{$('st').textContent='Đã kết nối';show(true);quality()}return}
+    frames++;bytes+=e.data.size;
     const old=url;url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
     $('s').src=url;if(old)URL.revokeObjectURL(old);
   };
-  w.onclose=()=>{if(w===ws)$('st').textContent='Mất kết nối hoặc sai mật khẩu'};
+  w.onclose=()=>{if(w!==ws)return;stopRec();show(false);$('err').textContent='Sai mật khẩu hoặc mất kết nối';$('s').removeAttribute('src')};
 };
+const show=on=>{$('app').hidden=!on;$('login').hidden=on;if(on){$('pw').value='';$('err').textContent=''}};
+$('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
 const pos=e=>{const r=$('s').getBoundingClientRect();
   return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
 $('s').onpointerdown=e=>{$('s').setPointerCapture(e.pointerId);start={p:pos(e),t:Date.now()}};
@@ -27,5 +37,61 @@ $('s').onpointerup=e=>{if(!start)return;const[a,b]=start.p,[c,d]=pos(e),ms=Math.
   if(Math.hypot(c-a,d-b)<0.02&&ms<500)cmd({action:'tap',x:c,y:d});
   else cmd({action:'swipe',x1:a,y1:b,x2:c,y2:d,ms});start=null};
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>cmd({action:'key',value:b.dataset.k}));
+$('s').onload=()=>$('s').style.setProperty('--r',$('s').naturalWidth/$('s').naturalHeight);
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+const quality=()=>cmd({action:'quality',w:+$('res').value});
+$('res').onchange=quality;
+$('size').onchange=()=>{$('s').style.width=$('size').value;$('s').style.maxWidth='none'};
+let frames=0,bytes=0,ping=null;
+setInterval(()=>{
+  if(!ws||ws.readyState!==1){$('speed').textContent='';return}
+  const level=ping===null?'đang đo':ping<200?'nhanh':ping<500?'tạm được':'chậm';
+  $('speed').textContent=`Độ trễ: ${ping??'…'} ms (${level}) · ${Math.round(bytes/2048)} KB/s · ${frames/2} hình/giây`;
+  frames=bytes=0;cmd({action:'ping',t:Date.now()});
+},2000);
+// cuộn chuột = vuốt trên điện thoại; gom lại để không gửi quá dày
+let wheel=0,timer=null,at=[0.5,0.5];
+$('s').addEventListener('wheel',e=>{
+  e.preventDefault();at=pos(e);
+  wheel+=e.deltaY*(e.deltaMode===1?33:1);
+  timer??=setTimeout(()=>{
+    const d=Math.max(-0.5,Math.min(0.5,wheel/1000)),[x,y]=at;
+    const from=Math.max(0.15,Math.min(0.85,y+d/2)),to=Math.max(0.1,Math.min(0.9,from-d));
+    if(d)cmd({action:'swipe',x1:x,y1:from,x2:x,y2:to,ms:250});
+    wheel=0;timer=null;
+  },120);
+},{passive:false});
+function showLog(items){
+  $('log').replaceChildren(...items.map(i=>{
+    const li=document.createElement('li');
+    li.textContent=`${i.ok?'✅ Vào được':'❌ Sai mật khẩu'} · ${new Date(i.t).toLocaleString('vi-VN')} · ${i.ip} · ${i.ua}`;
+    if(!i.ok)li.style.color='#f88';
+    return li;
+  }));
+}
+let recorder=null,recTimer=null,split=null;
+const cv=document.createElement('canvas'),g=cv.getContext('2d');
+const draw=()=>{if($('s').naturalWidth)g.drawImage($('s'),0,0,cv.width,cv.height)};
+$('s').addEventListener('load',()=>{if(recorder)draw()});
+function startRec(){
+  if(!$('s').naturalWidth)return;
+  cv.width=$('s').naturalWidth;cv.height=$('s').naturalHeight;draw();
+  const chunks=[],r=new MediaRecorder(cv.captureStream(),{mimeType:'video/webm'});
+  r.ondataavailable=e=>chunks.push(e.data);
+  r.onstop=()=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
+    a.download='camera_'+new Date().toLocaleString('sv').replace(/\D/g,'-')+'.webm';a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  };
+  r.start(1000);recorder=r;recTimer=setInterval(draw,1000);
+  split=setTimeout(()=>{stopRec();startRec()},600000); // mỗi 10 phút lưu một file
+  $('rec').textContent='⏹ Dừng ghi';
+}
+function stopRec(){
+  if(!recorder)return;
+  clearInterval(recTimer);clearTimeout(split);recorder.stop();recorder=null;
+  $('rec').textContent='⏺ Ghi video';
+}
+$('rec').onclick=()=>recorder?stopRec():startRec();
 $('send').onclick=()=>{cmd({action:'text',value:$('tx').value});$('tx').value=''};
 </script>

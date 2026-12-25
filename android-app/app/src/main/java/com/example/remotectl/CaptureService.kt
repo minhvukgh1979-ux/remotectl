@@ -29,7 +29,7 @@ class CaptureService : Service() {
     @Volatile private var running = true
 
     // Keep this conservative: text chat does not need 120fps / full-res.
-    private val targetWidth = 480
+    private val targetWidth = 1080
     private var targetHeight = 1040 // recalculated from real aspect ratio
     private val frameIntervalMs = 200L // ~5 fps
 
@@ -94,14 +94,23 @@ class CaptureService : Service() {
         )
 
         Thread {
+            var last: Bitmap? = null
+            var sentWidth = 0
             while (running) {
                 try {
                     val image = imageReader?.acquireLatestImage()
                     if (image != null) {
-                        val bitmap = imageToBitmap(image)
+                        last = imageToBitmap(image)
                         image.close()
-                        val jpeg = bitmapToJpeg(bitmap)
-                        HostServer.sendFrame(jpeg)
+                    }
+                    val frame = last
+                    val width = HostServer.width
+                    // gửi khi có hình mới hoặc khi người xem đổi độ phân giải
+                    if (frame != null && (image != null || width != sentWidth)) {
+                        sentWidth = width
+                        val scaled = if (width >= frame.width) frame else
+                            Bitmap.createScaledBitmap(frame, width, frame.height * width / frame.width, true)
+                        HostServer.sendFrame(bitmapToJpeg(scaled))
                     }
                 } catch (e: Exception) {
                     // Keep the capture loop alive even if a single frame fails
@@ -127,7 +136,7 @@ class CaptureService : Service() {
 
     private fun bitmapToJpeg(bitmap: Bitmap): ByteArray {
         val stream = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 60, stream)
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 75, stream)
         return stream.toByteArray()
     }
 
