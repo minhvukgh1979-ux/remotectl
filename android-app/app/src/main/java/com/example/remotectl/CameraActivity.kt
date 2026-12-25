@@ -50,7 +50,7 @@ class CameraActivity : AppCompatActivity() {
         row("◀" to { move("left") }, "▲" to { move("up") }, "▼" to { move("down") }, "▶" to { move("right") })
         row("▶ Thử mẫu xoay" to { tryPattern() }, "⏹ Dừng thử" to { Patrol.stopTest() })
         row("Kết nối lại" to { play() }, "Gửi log" to { share() })
-        row("⏰ Lịch phát tiếng" to { soundList() }, "🧠 Phát hiện" to { detectDialog() })
+        row("🎵 Nhạc 4s" to { Sounds.play(this, org.json.JSONObject().put("say", Sounds.MUSIC)) }, "⏰ Lịch phát tiếng" to { soundList() }, "🧠 Phát hiện" to { detectDialog() })
         root.addView(SpotsPanel(this) { url })
         val talk = Button(this).apply { text = "🎙 Giữ để nói ra loa camera" }
         talk.setOnTouchListener { v, e ->

@@ -54,8 +54,24 @@ object Sounds {
         main.post(tick)
     }
 
+    const val MUSIC = "[nhạc]"
+
+    /** Điệu nhạc 4 giây tự tạo: 8 nốt, mỗi nốt nửa giây (PCM 16 bit, 8 kHz). */
+    private fun melody(): ByteArray {
+        val notes = doubleArrayOf(523.25, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25, 523.25)
+        val size = 4000
+        val out = java.nio.ByteBuffer.allocate(notes.size * size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for (f in notes) for (i in 0 until size) {
+            // vào và tắt êm để không bị lụp bụp giữa các nốt
+            val fade = minOf(1.0, i / 80.0, (size - i) / 800.0)
+            out.putShort((Math.sin(2 * Math.PI * f * i / 8000) * fade * 14000).toInt().toShort())
+        }
+        return out.array()
+    }
+
     /** Câu cảnh báo soạn sẵn. */
     val scripts = listOf(
+        "Nhạc 4 giây" to MUSIC,
         "Cảnh báo" to "Cảnh báo, khu vực này có camera giám sát. Mời bạn rời đi.",
         "Đang ghi hình" to "Chú ý, bạn đang bị ghi hình. Không được chạm vào đồ đạc.",
         "Khu riêng tư" to "Đây là khu vực riêng tư, không phận sự miễn vào.",
@@ -78,7 +94,8 @@ object Sounds {
             runCatching {
                 if (mine != turn.get()) return@runCatching
                 val file = s.optString("file")
-                val pcm = if (file.startsWith("ghi_")) File(dir(app), File(file).name).readBytes()
+                val pcm = if (s.optString("say") == MUSIC) melody()
+                    else if (file.startsWith("ghi_")) File(dir(app), File(file).name).readBytes()
                     else if (file.isNotEmpty()) decode(File(dir(app), File(file).name))
                     else speech(app, s.optString("say"))
                 if (pcm.isEmpty() || mine != turn.get()) return@runCatching
@@ -107,6 +124,7 @@ object Sounds {
         val out = File(c.cacheDir, "say.wav").apply { delete() }
         val done = java.util.concurrent.CountDownLatch(1)
         t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(id: String?) {}
             override fun onDone(id: String?) = done.countDown()
             @Deprecated("") override fun onError(id: String?) = done.countDown()
         })
