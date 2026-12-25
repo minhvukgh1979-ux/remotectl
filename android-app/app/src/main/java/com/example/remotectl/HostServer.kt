@@ -1,0 +1,90 @@
+package com.example.remotectl
+
+import android.content.Context
+import fi.iki.elonen.NanoHTTPD
+import fi.iki.elonen.NanoWSD
+import fi.iki.elonen.NanoWSD.WebSocketFrame.CloseCode
+import org.json.JSONObject
+import java.io.IOException
+import java.net.InetAddress
+
+/** Web page + WebSocket server chạy ngay trong app, cổng 8080. */
+object HostServer {
+    const val PORT = 8080
+    @Volatile var onCommand: ((JSONObject) -> Unit)? = null
+    @Volatile private var viewer: NanoWSD.WebSocket? = null
+    @Volatile private var lastFrame: ByteArray? = null
+    private var server: NanoWSD? = null
+    private var fails = 0
+    private var lockedUntil = 0L
+
+    fun start(context: Context, token: String) {
+        stop()
+        val page = context.assets.open("index.html").bufferedReader().use { it.readText() }
+        server = object : NanoWSD(PORT) {
+            override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response =
+                if (allowed(session.remoteIpAddress))
+                    newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/html; charset=utf-8", page)
+                else newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, "text/plain", "forbidden")
+
+            override fun openWebSocket(handshake: NanoHTTPD.IHTTPSession): NanoWSD.WebSocket =
+                Client(handshake, token)
+        }.also { it.start(0) } // 0 = không ngắt kết nối khi rảnh
+    }
+
+    /** Chỉ nhận mạng nội bộ và Tailscale (100.64.0.0/10). */
+    private fun allowed(ip: String): Boolean {
+        val a = InetAddress.getByName(ip)
+        val b = a.address
+        return a.isLoopbackAddress || a.isSiteLocalAddress ||
+            (b.size == 4 && b[0].toInt() == 100 && (b[1].toInt() and 0xC0) == 64)
+    }
+
+    /** Sai 5 lần thì khóa 60 giây. */
+    @Synchronized private fun checkToken(given: String, real: String): Boolean {
+        val now = System.currentTimeMillis()
+        if (now < lockedUntil) return false
+        if (given == real) { fails = 0; return true }
+        if (++fails >= 5) { fails = 0; lockedUntil = now + 60_000 }
+        return false
+    }
+
+    fun sendFrame(jpeg: ByteArray) {
+        lastFrame = jpeg
+        val v = viewer ?: return
+        try { v.send(jpeg) } catch (e: IOException) { if (viewer === v) viewer = null }
+    }
+
+    fun stop() {
+        server?.stop()
+        server = null
+        viewer = null
+        lastFrame = null
+    }
+
+    private class Client(h: NanoHTTPD.IHTTPSession, private val token: String) : NanoWSD.WebSocket(h) {
+        private val ok = allowed(h.remoteIpAddress)
+        override fun onOpen() {}
+        override fun onMessage(message: NanoWSD.WebSocketFrame) {
+            try {
+                val msg = JSONObject(message.textPayload)
+                if (viewer === this) {
+                    onCommand?.invoke(msg)
+                } else if (ok && msg.optString("type") == "auth" && checkToken(msg.optString("token"), token)) {
+                    viewer = this
+                    send("{\"type\":\"ok\"}")
+                    lastFrame?.let { send(it) }
+                } else {
+                    close(CloseCode.PolicyViolation, "auth", false)
+                }
+            } catch (e: Exception) { /* bỏ qua gói lỗi */ }
+        }
+        override fun onClose(code: CloseCode?, reason: String?, remote: Boolean) {
+            if (viewer === this) viewer = null
+        }
+        override fun onPong(pong: NanoWSD.WebSocketFrame?) {}
+        override fun onException(exception: IOException?) {
+            if (viewer === this) viewer = null
+        }
+    }
+}

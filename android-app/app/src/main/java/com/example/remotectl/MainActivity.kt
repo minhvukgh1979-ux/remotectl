@@ -1,0 +1,77 @@
+package com.example.remotectl
+
+import android.app.Activity
+import android.content.Intent
+import android.content.SharedPreferences
+import android.media.projection.MediaProjectionManager
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Button
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var prefs: SharedPreferences
+
+    private val token: String by lazy {
+        prefs.getString("auto_token", null) ?: run {
+            val chars = "abcdefghjkmnpqrstuvwxyz23456789"
+            val rnd = java.security.SecureRandom()
+            val t = (1..12).map { chars[rnd.nextInt(chars.length)] }.joinToString("")
+            prefs.edit().putString("auto_token", t).apply()
+            t
+        }
+    }
+
+    private val captureLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val status = findViewById<TextView>(R.id.textStatus)
+            if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+                startForegroundService(Intent(this, CaptureService::class.java).apply {
+                    putExtra("resultCode", result.resultCode)
+                    putExtra("data", result.data)
+                    putExtra("token", token)
+                })
+                showStatus()
+            } else {
+                status.text = "Bạn đã từ chối quyền quay màn hình"
+            }
+        }
+
+    private fun showStatus() {
+        findViewById<TextView>(R.id.textStatus).text =
+            "Mở trên trình duyệt:\n${Tunnel.status}\n\nCùng wifi:\n${addresses()}\n\nMật khẩu: $token"
+    }
+
+    private fun addresses() = java.net.NetworkInterface.getNetworkInterfaces().toList()
+        .flatMap { it.inetAddresses.toList() }
+        .filter { it is java.net.Inet4Address && !it.isLoopbackAddress }
+        .joinToString("\n") { "http://${it.hostAddress}:${HostServer.PORT}" }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        title = "RemoteCtl ${BuildConfig.VERSION_NAME}"
+        Updater.check(this)
+        prefs = getSharedPreferences("remotectl", MODE_PRIVATE)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+
+        Tunnel.onStatus = { runOnUiThread { showStatus() } }
+
+        findViewById<Button>(R.id.btnGrantCapture).setOnClickListener {
+            val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            captureLauncher.launch(mgr.createScreenCaptureIntent())
+        }
+        findViewById<Button>(R.id.btnOpenAccessibility).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        findViewById<Button>(R.id.btnStop).setOnClickListener {
+            stopService(Intent(this, CaptureService::class.java))
+            findViewById<TextView>(R.id.textStatus).text = "Đã dừng"
+        }
+    }
+}

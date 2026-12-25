@@ -1,0 +1,2 @@
+- Server chạy ngay trên điện thoại, có địa chỉ công khai.
+- App tự báo khi có bản mới.

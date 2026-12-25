@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RemoteCtl</title>
+<style>body{margin:0;padding:8px;font-family:system-ui;background:#111;color:#eee;text-align:center}
+input,button{font-size:16px;padding:8px;margin:3px}#s{max-width:100%;max-height:75vh;touch-action:none;user-select:none}</style>
+<div id="login"><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Kết nối</button></div>
+<p id="st">Chưa kết nối</p><img id="s" draggable="false" alt="">
+<div><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></div>
+<div><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button></div>
+<script>
+const $=id=>document.getElementById(id);let ws,start,url;
+const cmd=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+$('go').onclick=()=>{
+  if(ws)ws.close();
+  const w=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);w.binaryType='blob';
+  w.onopen=()=>w.send(JSON.stringify({type:'auth',token:$('pw').value.trim()}));
+  w.onmessage=e=>{
+    if(typeof e.data==='string'){$('st').textContent='Đã kết nối';return}
+    const old=url;url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
+    $('s').src=url;if(old)URL.revokeObjectURL(old);
+  };
+  w.onclose=()=>{if(w===ws)$('st').textContent='Mất kết nối hoặc sai mật khẩu'};
+};
+const pos=e=>{const r=$('s').getBoundingClientRect();
+  return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+$('s').onpointerdown=e=>{$('s').setPointerCapture(e.pointerId);start={p:pos(e),t:Date.now()}};
+$('s').onpointerup=e=>{if(!start)return;const[a,b]=start.p,[c,d]=pos(e),ms=Math.min(1500,Math.max(100,Date.now()-start.t));
+  if(Math.hypot(c-a,d-b)<0.02&&ms<500)cmd({action:'tap',x:c,y:d});
+  else cmd({action:'swipe',x1:a,y1:b,x2:c,y2:d,ms});start=null};
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>cmd({action:'key',value:b.dataset.k}));
+$('send').onclick=()=>{cmd({action:'text',value:$('tx').value});$('tx').value=''};
+</script>

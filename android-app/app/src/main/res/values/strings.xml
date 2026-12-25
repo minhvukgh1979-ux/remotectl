@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">RemoteCtl</string>
+    <string name="accessibility_service_description">
+        Cho phép RemoteCtl bấm, vuốt và gõ chữ thay bạn khi bạn điều khiển điện thoại này
+        từ trình duyệt trên máy tính. Chỉ tự bạn bật tính năng này, không chia sẻ quyền này
+        cho ai khác.
+    </string>
+</resources>
