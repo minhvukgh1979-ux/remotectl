@@ -42,7 +42,7 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <p><input id="spn" size="14" maxlength="20" placeholder="Cửa chính, Tivi..." aria-label="Tên vị trí"><button id="spadd">＋ Lưu chỗ này</button><button data-sp="home">Về gốc</button></p>
 <p>Dừng mỗi chỗ <select id="spw"><option>10</option><option selected>20</option><option>60</option><option>300</option></select> giây <button id="sptour">▶ Đi tuần</button><button data-sp="stop">⏹ Dừng</button></p><p id="spm"></p></section>
 <section><h3>Phát hiện đối tượng</h3><p id="dst"></p><div id="det"></div><button id="dsave">Lưu cài đặt phát hiện</button><button id="rst">↺ Khôi phục mặc định</button></section>
-<section><h3>Âm thanh</h3><button id="music">🎵 Phát nhạc 4s ra loa camera</button><button id="mic">🎤 Bật mic nói</button><button id="ptt" style="display:block;width:100%;min-height:64px;margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">🎙 Giữ để nói ra loa camera</button><p>“Bật mic nói” phát ra loa điện thoại. Nút giữ phát ra loa camera.</p></section>
+<section><h3>Âm thanh</h3><button id="music">🎵 Phát nhạc 4s ra loa camera</button><button id="hear">🔇 Đang tắt tiếng camera</button><label>Âm lượng <input type="range" id="vol" min="0" max="300" value="100"></label><button id="mic">🎤 Bật mic nói</button><button id="ptt" style="display:block;width:100%;min-height:64px;margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">🎙 Giữ để nói ra loa camera</button><p>“Bật mic nói” phát ra loa điện thoại. Nút giữ phát ra loa camera.</p></section>
 <section><h3>Lịch phát tiếng</h3><div id="snd"></div><button id="sndadd">+ Thêm lời đọc</button><select id="scr" aria-label="Kịch bản nói"><option value="">+ Kịch bản cảnh báo</option></select><label>📁 Chọn tệp nhạc <input type="file" id="sfile" accept="audio/*"></label><button id="srec">● Ghi âm</button><button id="sndsave">Lưu lịch</button><p>Thêm tệp nhạc trên app điện thoại.</p></section>
 <section><h3>Đầu ghi trên điện thoại</h3><p id="recinfo">Đang đọc...</p><button id="hon">Bật/dừng ghi</button><button id="hsd">Đổi nơi lưu</button></section>
 <section><h3>Xem lại</h3><select id="hday" aria-label="Ngày"></select><select id="htime" aria-label="Giờ"></select><button id="hre">↻ Làm mới</button><div id="tl"></div><div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div><p id="now"></p><div id="ev"></div><video id="hvid" controls autoplay muted playsinline style="width:100%"></video></section>
@@ -147,7 +147,9 @@ $('s').addEventListener('load',()=>{if(recorder)draw()});
 function startRec(){
   if(!$('s').naturalWidth)return;
   cv.width=$('s').naturalWidth;cv.height=$('s').naturalHeight;draw();
-  const chunks=[],r=new MediaRecorder(cv.captureStream(),{mimeType:'video/webm'});
+  audio();level();
+  const mix=new MediaStream([...cv.captureStream().getVideoTracks(),...tape.stream.getAudioTracks()]);
+  const chunks=[],r=new MediaRecorder(mix,{mimeType:'video/webm'});
   r.ondataavailable=e=>chunks.push(e.data);
   r.onstop=()=>{
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
@@ -415,7 +417,24 @@ function showEv(){
 }
 $('hday').addEventListener('change',showEv);
 let ac=null,next=0,mic=null,snds=[];
-function playAudio(){}
+let hearing=false,talkHeld=false,gain=null,tape=null;
+const audio=()=>{if(!ac){ac=new AudioContext();gain=ac.createGain();gain.connect(ac.destination);tape=ac.createMediaStreamDestination()}ac.resume();return ac};
+function level(){if(gain)gain.gain.value=hearing&&!talkHeld?$('vol').value/100:0}
+$('hear').onclick=()=>{hearing=!hearing;audio();next=0;level();$('hear').textContent=hearing?'🔊 Đang nghe camera':'🔇 Đang tắt tiếng camera'};
+$('vol').oninput=level;
+$('ptt').addEventListener('pointerdown',()=>{talkHeld=true;level()});
+for(const n of ['pointerup','pointercancel','lostpointercapture'])$('ptt').addEventListener(n,()=>{talkHeld=false;level()});
+// gói tiếng: "AU", số kênh, 0, tần số (4 byte), rồi PCM 16 bit
+function playAudio(data){
+  if(!ac)return;
+  const v=new DataView(data),ch=v.getUint8(2),rate=v.getUint32(4),n=Math.floor((data.byteLength-8)/2/ch);
+  if(!n)return;
+  const buf=ac.createBuffer(1,n,rate),out=buf.getChannelData(0);
+  for(let i=0;i<n;i++)out[i]=v.getInt16(8+i*2*ch,true)/32768;
+  const src=ac.createBufferSource();src.buffer=buf;src.connect(gain);src.connect(tape);
+  if(next<ac.currentTime||next>ac.currentTime+1)next=ac.currentTime+.1;
+  src.start(next);next+=buf.duration;
+}
 function stopMic(){
   if(!mic)return;
   mic.stream.getTracks().forEach(t=>t.stop());mic.ctx.close();mic=null;$('mic').textContent='🎤 Bật mic nói';
@@ -530,3 +549,90 @@ $('sfile').onchange=async()=>{const f=$('sfile').files[0];$('sfile').value='';if
   }catch(e){$('note').textContent='Không đọc được tệp: '+e.message}
 };
 </script>
+<style>
+html{font-size:var(--fs,15px)}body{font-size:1rem;color:var(--fg,#e8eef4)}
+body,body.cam{--a:var(--acc,#5aa9e6)}
+body{background:linear-gradient(var(--bg1,#172130),var(--bg2,#10161e) 320px) no-repeat var(--bg2,#10161e)}
+#app,#login{max-width:var(--wide,760px)}
+section,details.skin{background:var(--card,#1b2430);border-radius:var(--r2,14px);box-shadow:0 6px 18px #0003}
+button,select,input,textarea{background:var(--btn,#243041);border-color:var(--line,#38485e);border-radius:var(--r1,10px);min-height:var(--bh,44px)}
+button:hover{background:var(--btn,#243041);border-color:var(--a);filter:brightness(1.12)}
+input[type=range]{accent-color:var(--a);background:none;border:0;vertical-align:middle;flex:1;min-width:80px}
+nav{background:var(--card,#121a25)}
+#ptz:not([hidden]){display:grid!important;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-bottom:8px}
+#ptz button,.pad button{margin:0;font-size:20px;border-radius:50%;height:64px;width:64px;background:var(--btn,#243041);border:2px solid var(--a)}
+[data-p=up]{grid-area:1/2}[data-p=left]{grid-area:2/1}[data-p=right]{grid-area:2/3}[data-p=down]{grid-area:3/2}
+.viewer{position:relative}.viewer .zoombox>*{width:var(--vs,100%)!important;height:auto;max-width:100%}
+.tools{display:flex;gap:4px;align-items:center}.tools button{min-width:44px}
+.pad{display:none;position:absolute;right:10px;bottom:70px;grid-template-columns:repeat(3,64px);gap:4px;opacity:.75}
+.viewer.fs{background:#000;display:flex;flex-direction:column;justify-content:center}
+.viewer.fs.fake{position:fixed;inset:0;z-index:50}
+.viewer.fs .zoombox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.viewer.fs .zoombox>*{width:100%!important;height:100%!important;object-fit:contain}
+body.cam .viewer.fs.live .pad{display:grid}
+details.skin{padding:10px;margin:10px 0;text-align:left}summary{cursor:pointer;font-weight:600}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+</style>
+<script>
+(()=>{
+const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+let ui={};try{ui=JSON.parse(localStorage.getItem('ui'))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem('ui',JSON.stringify(ui))}catch(e){}};
+// tên: nền trên, nền dưới, thẻ, nút, viền, chữ, màu nhấn
+const skins={'Đêm xanh':['#172130','#10161e','#1b2430','#243041','#38485e','#e8eef4','#5aa9e6'],
+'Đen OLED':['#000000','#000000','#0d0d0f','#1a1a1e','#33333a','#f2f2f2','#22d3a6'],
+'Sáng':['#ffffff','#eef2f7','#ffffff','#f1f4f8','#c9d3df','#17212b','#1769d2'],
+'Kem ấm':['#fbf4e8','#f3e9d8','#fffaf1','#f5ead6','#dcc9a8','#3a2e20','#c2571a'],
+'Rừng':['#14261d','#0d1a13','#183024','#214232','#35604a','#e6f4ea','#7ddc8a'],
+'Tím neon':['#24123d','#120a20','#2a1747','#3a2163','#5b3a91','#f3eaff','#ff6ad5']};
+const names=['--bg1','--bg2','--card','--btn','--line','--fg','--acc'];
+const root=document.documentElement.style;
+function paint(){
+  const c=skins[ui.skin]||skins['Đêm xanh'];
+  names.forEach((n,i)=>root.setProperty(n,c[i]));
+  if(ui.acc)root.setProperty('--acc',ui.acc);
+  root.colorScheme=['Sáng','Kem ấm'].includes(ui.skin)?'light':'dark';
+}
+// thanh trượt kèm nút bấm − +
+function slider(label,key,min,max,step,def,apply){
+  const r=el('input',{type:'range',min,max,step});r.setAttribute('aria-label',label);r.value=ui[key]??def;
+  const out=el('span');
+  const set=v=>{r.value=v;ui[key]=+r.value;out.textContent=r.value;apply(+r.value);save()};
+  r.oninput=()=>set(r.value);
+  apply(+r.value);out.textContent=r.value;
+  const b=(t,d)=>el('button',{textContent:t,onclick:()=>set(+r.value+d)});
+  return el('div',{className:'tools'},label+' ',b('−',-step),r,b('+',step),out);
+}
+const picker=el('input',{type:'color',value:ui.acc||'#5aa9e6',oninput(){ui.acc=this.value;paint();save()}});
+const list=el('div',{className:'row'},...Object.entries(skins).map(([n,c])=>{
+  const b=el('button',{textContent:n,onclick(){ui.skin=n;delete ui.acc;picker.value=c[6];paint();save()}});
+  b.style.cssText=`background:${c[3]};color:${c[5]};border:2px solid ${c[6]}`;return b}));
+const px=n=>v=>root.setProperty(n,v+'px');
+const panel=el('details',{className:'skin'},el('summary',{textContent:'🎨 Giao diện'}),list,
+  el('label',{},'Màu nhấn ',picker),
+  slider('Cỡ chữ','fs',12,22,1,15,px('--fs')),
+  slider('Cao nút','bh',36,72,4,44,px('--bh')),
+  slider('Bo góc','r1',0,24,2,10,v=>{px('--r1')(v);px('--r2')(v+4)}),
+  slider('Độ rộng','wide',420,1600,60,760,px('--wide')),
+  el('button',{textContent:'↺ Mặc định',onclick(){try{localStorage.removeItem('ui')}catch(e){}location.reload()}}));
+paint();
+document.getElementById('app').append(panel);
+document.getElementById('size').hidden=true;
+for(const [id,key] of [['s','vsLive'],['hvid','vsPlay']]){
+  const box=document.getElementById(id).parentElement,v=el('div',{className:'viewer'+(id==='s'?' live':'')});
+  box.before(v);v.append(box);
+  const full=el('button',{textContent:'⛶'});full.setAttribute('aria-label','Toàn màn hình');
+  const state=on=>{v.classList.toggle('fs',on);if(!on)v.classList.remove('fake');full.textContent=on?'✕ Thoát':'⛶'};
+  full.onclick=()=>{
+    if(v.classList.contains('fs')){if(document.fullscreenElement)document.exitFullscreen();state(false)}
+    else{state(true);const fake=()=>v.classList.add('fake');v.requestFullscreen?v.requestFullscreen().catch(fake):fake()}
+  };
+  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!v.classList.contains('fake'))state(false)});
+  if(id==='s')v.append(el('div',{className:'pad'},...[['up','▲'],['left','◀'],['right','▶'],['down','▼']].map(([d,t])=>{
+    const b=el('button',{textContent:t,onclick:()=>cmd({action:'ptz',dir:d})});b.dataset.p=d;return b})));
+  const bar=slider('Cỡ hình',key,30,100,10,100,n=>v.style.setProperty('--vs',n+'%'));
+  bar.append(full);v.append(bar);
+}
+})();
+</script>
+

@@ -75,6 +75,20 @@ object Recorder {
         ((f.lastModified() - start) / 1000).coerceIn(1, 1800)
     }.getOrDefault(1)
 
+    /** Ước tính số ngày ghi 24/24, dựa trên mức tốn thật của các đoạn đã ghi. */
+    fun forecast(c: Context): String {
+        val list = files(c)
+        val seconds = list.sumOf { length(it) }
+        val bytes = list.sumOf { it.length() }
+        if (seconds < 60 || bytes <= 0) return "Dự đoán: cần ghi thử vài phút trước"
+        val perDay = bytes.toDouble() / seconds * 86400
+        val dir = target(c)
+        val keep = minOf(keepGb(c) * (1L shl 30), dir.totalSpace / 2)
+        val days = maxOf(0L, dir.usableSpace - keep) / perDay
+        return String.format(Locale.US, "Ghi 24/24: khoảng %.1f GB/ngày, còn %.1f ngày nữa thì bắt đầu xóa bản cũ",
+            perDay / (1L shl 30), days)
+    }
+
     fun setCard(c: Context, value: Boolean) {
         c.getSharedPreferences("remotectl", Context.MODE_PRIVATE).edit().putBoolean("rec_sd", value).commit()
         close() // khung hình chính kế tiếp sẽ mở file mới ở nơi mới
@@ -94,7 +108,7 @@ object Recorder {
         val dir = target(c).apply { mkdirs() }
         val place = if (dir == internal(c)) "bộ nhớ máy" else "thẻ nhớ"
         val missing = if (useCard(c) && card(c) == null) " (không thấy thẻ nhớ)" else ""
-        return "$state\nLưu vào: $place$missing\nCòn trống: ${dir.usableSpace / (1L shl 30)} GB"
+        return "$state\nLưu vào: $place$missing\nCòn trống: ${dir.usableSpace / (1L shl 30)} GB\n${forecast(c)}"
     }
 
     fun start(c: Context, address: String) {
@@ -165,6 +179,9 @@ object Recorder {
         player?.release()
         player = null
         close()
+        aac?.release()
+        aac = null
+        heard = false
     }
 
     @Synchronized private fun write(format: Format, buffer: DecoderInputBuffer) {
@@ -197,6 +214,69 @@ object Recorder {
         }
     }
 
+    private var aac: MediaCodec? = null
+    private var audioTrack = -1
+    private var lastAudioUs = -1L
+    private var heard = false
+
+    private fun aacFormat() = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 8000, 1).apply {
+        setInteger(MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+    }
+
+    /** MP4 không chứa được tiếng G.711 của camera nên đổi sang AAC. */
+    @Synchronized private fun sound(buffer: DecoderInputBuffer) {
+        val data = buffer.data ?: return
+        data.flip()
+        if (!data.hasRemaining()) return
+        heard = true
+        try {
+            val enc = aac ?: MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).also {
+                val f = aacFormat()
+                f.setInteger(MediaFormat.KEY_BIT_RATE, 24000)
+                f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+                it.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                it.start()
+                aac = it
+            }
+            val i = enc.dequeueInputBuffer(10_000)
+            if (i >= 0) {
+                val input = enc.getInputBuffer(i)!!
+                input.clear()
+                input.order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                val count = minOf(data.remaining(), input.capacity() / 2)
+                repeat(count) { input.putShort(alaw(data.get().toInt())) }
+                enc.queueInputBuffer(i, 0, count * 2, buffer.timeUs, 0)
+            }
+            val info = MediaCodec.BufferInfo()
+            while (true) {
+                val o = enc.dequeueOutputBuffer(info, 0)
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue
+                if (o < 0) break
+                val us = info.presentationTimeUs - firstUs
+                val m = muxer
+                if (m != null && audioTrack >= 0 && us >= 0 && us > lastAudioUs &&
+                    info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                    lastAudioUs = us
+                    info.presentationTimeUs = us
+                    m.writeSampleData(audioTrack, enc.getOutputBuffer(o)!!, info)
+                }
+                enc.releaseOutputBuffer(o, false)
+            }
+        } catch (e: Exception) {
+            Logger.error("REC", e)
+            aac?.release()
+            aac = null
+        }
+    }
+
+    private fun alaw(x: Int): Short {
+        val a = (x and 0xFF) xor 0x55
+        val exp = (a shr 4) and 7
+        var v = ((a and 0x0F) shl 4) + if (exp == 0) 8 else 0x108
+        if (exp > 1) v = v shl (exp - 1)
+        return (if (a and 0x80 != 0) v else -v).toShort()
+    }
+
     private fun open(format: Format) {
         val dir = target(context ?: return).apply { mkdirs() }
         clean(dir)
@@ -210,6 +290,11 @@ object Recorder {
         val f = File(dir, SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date()) + ".mp4")
         val m = MediaMuxer(f.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         track = m.addTrack(video)
+        // chỉ thêm kênh tiếng khi camera thật sự gửi tiếng
+        audioTrack = if (heard) m.addTrack(aacFormat().apply {
+            setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(byteArrayOf(0x15, 0x88.toByte())))
+        }) else -1
+        lastAudioUs = -1
         m.start()
         muxer = m
         file = f
@@ -258,6 +343,7 @@ object Recorder {
                     C.RESULT_BUFFER_READ -> {
                         if (buffer.isEndOfStream) return
                         if (type == C.TRACK_TYPE_VIDEO) format?.let { write(it, buffer) }
+                        else if (format?.sampleMimeType == MimeTypes.AUDIO_ALAW) sound(buffer)
                     }
                     else -> return
                 }

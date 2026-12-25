@@ -19,6 +19,9 @@ import androidx.media3.exoplayer.rtsp.RtspMediaSource
 /** Xem và xoay camera ngay trên máy tính bảng. */
 class CameraActivity : AppCompatActivity() {
     private var player: ExoPlayer? = null
+    private var listening = false
+    private var loudness = 1f
+    private fun sound() { player?.volume = if (listening) loudness else 0f }
     private lateinit var video: SurfaceView
     private lateinit var frame: FrameLayout
     private lateinit var status: TextView
@@ -52,6 +55,25 @@ class CameraActivity : AppCompatActivity() {
         row("Kết nối lại" to { play() }, "Gửi log" to { share() })
         row("🎵 Nhạc 4s" to { Sounds.play(this, org.json.JSONObject().put("say", Sounds.MUSIC)) }, "⏰ Lịch phát tiếng" to { soundList() }, "🧠 Phát hiện" to { detectDialog() })
         root.addView(SpotsPanel(this) { url })
+        val hear = Button(this).apply { text = "🔇 Đang tắt tiếng camera" }
+        hear.setOnClickListener {
+            listening = !listening
+            hear.text = if (listening) "🔊 Đang nghe camera" else "🔇 Đang tắt tiếng camera"
+            sound()
+        }
+        val bar = android.widget.SeekBar(this).apply { max = 100; progress = 100 }
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: android.widget.SeekBar?, value: Int, user: Boolean) {
+                loudness = value / 100f
+                sound()
+            }
+            override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
+        })
+        root.addView(LinearLayout(this).apply {
+            addView(hear)
+            addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
+        })
         val talk = Button(this).apply { text = "🎙 Giữ để nói ra loa camera" }
         talk.setOnTouchListener { v, e ->
             when (e.action) {
@@ -101,6 +123,7 @@ class CameraActivity : AppCompatActivity() {
     }
 
     private fun stopTalk() {
+        sound()
         val held = talking ?: return
         talking = null
         held.set(false)
@@ -256,7 +279,7 @@ class CameraActivity : AppCompatActivity() {
         try {
             val p = ExoPlayer.Builder(this).build()
             player = p
-            p.volume = 0f
+            sound()
             p.setVideoSurfaceView(video)
             p.addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(state: Int) = Logger.add("VIEW", "trạng thái $state")
