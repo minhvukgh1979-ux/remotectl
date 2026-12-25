@@ -1,26 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent">
-<LinearLayout android:orientation="vertical" android:padding="24dp"
+<LinearLayout android:orientation="vertical" android:padding="16dp"
     android:layout_width="match_parent" android:layout_height="wrap_content">
-    <Button android:id="@+id/btnOpenAccessibility" android:text="1. Bật Trợ năng (1 lần)"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <Button android:id="@+id/btnGrantCapture" android:text="2. Bắt đầu server"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <Button android:id="@+id/btnPassword" android:text="Đổi mật khẩu"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <Button android:id="@+id/btnViewCamera" android:text="Xem camera"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <Button android:id="@+id/btnCamera" android:text="Cài đặt camera"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <Button android:id="@+id/btnNtfy" android:text="Nhận link mới (ntfy)"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <Button android:id="@+id/btnClean" android:text="Dọn máy"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <Button android:id="@+id/btnStop" android:text="Dừng"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <TextView android:id="@+id/textStatus" android:text="Chưa chạy" android:textSize="18sp"
-        android:textIsSelectable="true" android:layout_marginTop="24dp"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <LinearLayout android:orientation="vertical" android:padding="14dp" android:background="@drawable/card"
+        android:layout_marginBottom="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:text="📷 Camera" android:textSize="20sp" android:textStyle="bold" android:textColor="#C98A00"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/textRec" android:text="Đang đọc..." android:textSize="16sp" android:textIsSelectable="true"
+            android:paddingTop="8dp" android:paddingBottom="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnRecord" android:text="Bật, dừng ghi và chọn nơi lưu" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnViewCamera" android:text="Xem camera" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnCamera" android:text="Địa chỉ camera" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:padding="14dp" android:background="@drawable/card"
+        android:layout_marginBottom="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:text="📱 Điều khiển máy" android:textSize="20sp" android:textStyle="bold" android:textColor="#2F86C9"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/textStatus" android:text="Server chưa chạy" android:textSize="16sp" android:textIsSelectable="true"
+            android:paddingTop="8dp" android:paddingBottom="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnOpenAccessibility" android:text="1. Bật Trợ năng (1 lần)" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnGrantCapture" android:text="2. Bắt đầu server" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnStop" android:text="Dừng server" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnPassword" android:text="Đổi mật khẩu" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnNtfy" android:text="Nhận link mới (ntfy)" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnClean" android:text="Dọn máy" android:textAllCaps="false"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </LinearLayout>
 </LinearLayout>
 </ScrollView>

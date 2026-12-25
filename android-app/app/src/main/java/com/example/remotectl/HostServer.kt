@@ -40,20 +40,56 @@ object HostServer {
     fun start(context: Context, token: String) {
         stop()
         password = token
+        key = java.util.UUID.randomUUID().toString()
         app = context.applicationContext
         Logger.add("SERVER", "bật server")
         prefs = context.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
         val page = context.assets.open("index.html").bufferedReader().use { it.readText() }
         server = object : NanoWSD(PORT) {
             override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response =
-                if (allowed(session.remoteIpAddress))
+                if (allowed(session.remoteIpAddress) && session.uri.startsWith("/rec/")) video(session)
+                else if (allowed(session.remoteIpAddress))
                     newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/html; charset=utf-8", page)
                 else newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, "text/plain", "forbidden")
 
             override fun openWebSocket(handshake: NanoHTTPD.IHTTPSession): NanoWSD.WebSocket =
                 Client(handshake)
         }.also { it.start(0) } // 0 = không ngắt kết nối khi rảnh
+        RecordService.sync(context)
     }
+
+    // khóa riêng để thẻ video tải file, chỉ gửi cho người đã đăng nhập
+    private var key = java.util.UUID.randomUUID().toString()
+
+    private fun recordings() = app?.let { Recorder.dirs(it) }.orEmpty()
+        .flatMap { it.listFiles()?.toList().orEmpty() }
+
+    private fun video(s: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val name = s.uri.removePrefix("/rec/")
+        val file = recordings().firstOrNull { it.name == name }
+        if (s.parameters["k"]?.firstOrNull() != key || !name.matches(Regex("[0-9_-]+\\.mp4")) || file == null)
+            return newError(NanoHTTPD.Response.Status.NOT_FOUND)
+        val size = file.length()
+        val range = Regex("bytes=(\\d+)-(\\d*)").find(s.headers["range"].orEmpty())
+        val from = range?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val to = minOf(range?.groupValues?.get(2)?.toLongOrNull() ?: (size - 1), size - 1)
+        if (from > to) return newError(NanoHTTPD.Response.Status.RANGE_NOT_SATISFIABLE)
+        val input = java.io.FileInputStream(file)
+        input.channel.position(from)
+        val status = if (range == null) NanoHTTPD.Response.Status.OK else NanoHTTPD.Response.Status.PARTIAL_CONTENT
+        return NanoHTTPD.newFixedLengthResponse(status, "video/mp4", input, to - from + 1).apply {
+            addHeader("Accept-Ranges", "bytes")
+            if (range != null) addHeader("Content-Range", "bytes $from-$to/$size")
+        }
+    }
+
+    private fun newError(status: NanoHTTPD.Response.Status) =
+        NanoHTTPD.newFixedLengthResponse(status, "text/plain", "")
+
+    private fun recordState(c: Context) = JSONObject().put("type", "rec").put("on", RecordService.on(c)).put("key", key)
+        .put("info", Recorder.status(c)).put("card", Recorder.useCard(c)).put("hasCard", Recorder.card(c) != null)
+        .put("files", org.json.JSONArray(recordings().map { it.name }
+            .filter { it != Recorder.current }.sortedDescending())).toString()
 
     /** Chỉ nhận mạng nội bộ và Tailscale (100.64.0.0/10). */
     private fun allowed(ip: String): Boolean {
@@ -140,6 +176,12 @@ object HostServer {
                     }
                     else if (msg.optString("action") == "device") {
                         app?.let { c -> Device.handle(c, msg) { s -> runCatching { send(s) } } }
+                    }
+                    else if (msg.optString("action") == "rec") app?.let { c ->
+                        if (msg.has("on")) RecordService.set(c, msg.optBoolean("on"))
+                        if (msg.has("card") && (!msg.optBoolean("card") || Recorder.card(c) != null))
+                            Recorder.setCard(c, msg.optBoolean("card"))
+                        send(recordState(c))
                     }
                     else if (msg.optString("action") == "ping") send(JSONObject().put("type", "pong").put("t", msg.optLong("t")).toString())
                     else if (msg.optString("action") == "update") {

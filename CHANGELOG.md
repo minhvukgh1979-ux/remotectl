@@ -1,3 +1,6 @@
+- Giao diện mới, chia riêng Camera và Điều khiển máy; xem trạng thái ghi và đổi nơi lưu trên web.
+- Xem lại theo ngày giờ trên web, dừng hoặc lưu tiếp.
+- Ghi camera 24/24 chạy ngầm, tự xóa bản cũ khi gần đầy (thử nghiệm).
 - Copy và dán chữ hai chiều giữa máy tính và máy bảng
 - Sửa lỗi kéo hình bị trình duyệt nhấc cả ảnh lên
 - Chế độ Gõ trực tiếp bằng bàn phím máy tính (bật/tắt trên trang web)

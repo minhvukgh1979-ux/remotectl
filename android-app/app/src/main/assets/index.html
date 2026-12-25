@@ -1,19 +1,40 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RemoteCtl</title>
-<style>body{margin:0;padding:8px;font-family:system-ui;background:#111;color:#eee;text-align:center}
-select,input,button{font-size:16px;padding:8px;margin:3px}body{overflow:auto}:fullscreen #st{display:none}
-#s{width:min(100%,calc((100vh - 130px)*var(--r,.625)));height:auto;touch-action:none;user-select:none;-webkit-user-drag:none}</style>
-<div id="login" style="margin-top:25vh"><h2>🔒 Đăng nhập RemoteCtl</h2><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Đăng nhập</button><p id="err"></p><p id="newlink"></p></div>
+<style>
+body{margin:0;padding:10px;font:15px system-ui;background:#121820;color:#e8eef4;text-align:center}
+[hidden]{display:none!important}
+button,select,input,textarea{font:inherit;color:inherit;background:#243041;border:1px solid #38485e;border-radius:8px;padding:9px 12px;margin:3px}
+button{cursor:pointer}:focus-visible{outline:2px solid #fff}
+#app,#login{max-width:760px;margin:auto}
+nav{display:flex;border-bottom:2px solid #2d3a4a;margin-bottom:8px}
+nav button{flex:1;margin:0;background:none;border:0;border-bottom:4px solid transparent;border-radius:0;font-size:17px;font-weight:600;opacity:.6}
+nav button[aria-selected=true]{opacity:1;border-color:var(--a)}
+body{--a:#5aa9e6}body.cam{--a:#f0b429}
+section{background:#1b2430;border-top:3px solid var(--a);border-radius:10px;padding:10px;margin:10px 0}
+h3{margin:0 0 6px;font-size:15px;text-align:left}
+body:not(.cam) .pm,body.cam .pc{display:none}
+#recinfo{white-space:pre-line;margin:4px}
+#s{width:min(100%,calc((100vh - 170px)*var(--r,.625)));height:auto;touch-action:none;user-select:none;-webkit-user-drag:none}
+:fullscreen #st{display:none}
+</style>
+<div id="login" style="margin-top:22vh"><h2>Đăng nhập RemoteCtl</h2><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Đăng nhập</button><p id="err"></p><p id="newlink"></p></div>
 <div id="app" hidden>
-<div><label>Độ phân giải <select id="res"><option value="480">Thấp (480) – mượt</option><option value="720" selected>Vừa (720)</option><option value="1080">Cao (1080) – nét</option></select></label>
-<label>Cỡ xem <select id="size"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select></label></div>
-<div id="devbox" hidden style="text-align:left"><pre id="devinfo" style="white-space:pre-wrap;overflow:auto;font-size:12px"></pre><div id="devapps"></div></div><p id="st">Chưa kết nối</p><div id="speed"></div><img id="s" draggable="false" alt="">
-<div><button id="dev">📊 Máy</button><button id="cam">📷 Camera</button><span id="ptz" hidden><button data-p="left">◀</button><button data-p="up">▲</button><button data-p="down">▼</button><button data-p="right">▶</button></span><button id="rec">⏺ Ghi video</button><button id="full">⛶ Toàn màn hình</button><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></div>
-<div><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></div>
-<textarea id="clip" rows="3" style="width:min(90%,500px)" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea>
-<div><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button> <span id="note"></span></div>
-<div><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button> <label><input id="live" type="checkbox"> ⌨ Gõ trực tiếp</label></div>
-<details style="text-align:left;font-size:13px"><summary>Lịch sử đăng nhập</summary><ul id="log"></ul></details>
+<nav role="tablist"><button id="tabc" role="tab" aria-selected="true">📱 Điều khiển máy</button><button id="tabm" role="tab" aria-selected="false">📷 Camera</button></nav>
+<p id="st">Chưa kết nối</p><div id="speed"></div><img id="s" draggable="false" alt="">
+<div><select id="res" aria-label="Độ phân giải"><option value="480">Mượt (480)</option><option value="720" selected>Vừa (720)</option><option value="1080">Nét (1080)</option></select><select id="size" aria-label="Cỡ xem"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select><button id="full">⛶ Toàn màn hình</button></div>
+<div class="pm">
+<section><div id="ptz" hidden><button data-p="left" aria-label="Xoay trái">◀</button><button data-p="up" aria-label="Xoay lên">▲</button><button data-p="down" aria-label="Xoay xuống">▼</button><button data-p="right" aria-label="Xoay phải">▶</button></div><button id="rec">⏺ Ghi video về máy tính</button></section>
+<section><h3>Đầu ghi trên điện thoại</h3><p id="recinfo">Đang đọc...</p><button id="hon">Bật/dừng ghi</button><button id="hsd">Đổi nơi lưu</button></section>
+<section><h3>Xem lại</h3><select id="hday" aria-label="Ngày"></select><select id="htime" aria-label="Giờ"></select><button id="hre">↻ Làm mới</button><video id="hvid" controls autoplay muted playsinline style="width:100%"></video></section>
+</div>
+<div class="pc">
+<section><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></section>
+<section><h3>Chữ và bộ nhớ tạm</h3><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button><label><input id="live" type="checkbox"> Gõ trực tiếp</label><br><textarea id="clip" rows="3" style="width:90%" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea><br><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></section>
+<section><h3>Quản lý máy</h3><button id="dev">📊 Thông tin và ứng dụng</button><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button>
+<div id="devbox" hidden style="text-align:left"><pre id="devinfo" style="white-space:pre-wrap;font-size:12px"></pre><div id="devapps"></div></div>
+<details style="text-align:left;font-size:13px"><summary>Lịch sử đăng nhập</summary><ul id="log"></ul></details></section>
+</div>
+<p id="note" role="status"></p>
 </div>
 <script>
 const $=id=>document.getElementById(id);let ws,start,url;
@@ -25,7 +46,7 @@ $('go').onclick=()=>{
   w.onopen=()=>w.send(JSON.stringify({type:'auth',token:$('pw').value.trim()}));
   w.onmessage=e=>{
     if(typeof e.data==='string'){const m=JSON.parse(e.data);
-      if(m.type==='device')showDev(m);else if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality()}return}
+      if(m.type==='rec')showRec(m);else if(m.type==='device')showDev(m);else if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality()}return}
     frames++;bytes+=e.data.size;
     const old=url;url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
     $('s').src=url;if(old)URL.revokeObjectURL(old);
@@ -113,11 +134,13 @@ function startRec(){
 function stopRec(){
   if(!recorder)return;
   clearInterval(recTimer);clearTimeout(split);recorder.stop();recorder=null;
-  $('rec').textContent='⏺ Ghi video';
+  $('rec').textContent='⏺ Ghi video về máy tính';
 }
 let cam=false;
-const setCam=on=>{cam=on;$('ptz').hidden=!on;$('cam').textContent=on?'📱 Màn hình':'📷 Camera'};
-$('cam').onclick=()=>{stopRec();setCam(!cam);$('note').textContent='';cmd({action:'camera',on:cam})};
+const setCam=on=>{cam=on;$('ptz').hidden=!on;document.body.classList.toggle('cam',on);
+  $('tabm').setAttribute('aria-selected',on);$('tabc').setAttribute('aria-selected',!on);if(on)cmd({action:'rec'})};
+const openTab=on=>{if(on===cam)return;stopRec();$('note').textContent='';cmd({action:'camera',on});setCam(on)};
+$('tabc').onclick=()=>openTab(false);$('tabm').onclick=()=>openTab(true);
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>cmd({action:'ptz',dir:b.dataset.p}));
 $('rec').onclick=()=>recorder?stopRec():startRec();
 function saveLog(text){
@@ -165,4 +188,22 @@ $('paste').onclick=async()=>{
   if(!t){try{t=await navigator.clipboard.readText()}catch(e){$('note').textContent='Dán chữ vào ô (Ctrl+V) rồi bấm lại';return}}
   if(t){cmd({action:'paste',value:t});$('clip').value=''}
 };
+let rs={files:[],key:''},listed='';
+function showRec(m){rs=m;$('recinfo').textContent=m.info;
+  $('hon').textContent=m.on?'⏸ Dừng ghi':'▶ Lưu tiếp';$('hsd').textContent=m.card?'Lưu vào bộ nhớ máy':'Lưu vào thẻ nhớ';
+  $('hsd').disabled=!m.card&&!m.hasCard;
+  // chỉ vẽ lại danh sách khi có đoạn mới, để giữ đoạn đang xem
+  const all=m.files.join();if(all===listed)return;listed=all;
+  const days=[...new Set(m.files.map(f=>f.slice(0,10)))],day=$('hday').value,at=$('htime').value;
+  $('hday').replaceChildren(...days.map(d=>new Option(d,d)));if(days.includes(day))$('hday').value=day;
+  times();if(m.files.includes(at))$('htime').value=at}
+function times(){$('htime').replaceChildren(new Option('Chọn giờ',''),...rs.files.filter(f=>f.startsWith($('hday').value)).map(f=>new Option(f.slice(11,19).replace(/-/g,':'),f)))}
+setInterval(()=>{if(cam&&!$('app').hidden)cmd({action:'rec'})},5000);
+function play(f){if(f)$('hvid').src='/rec/'+f+'?k='+rs.key}
+$('hon').onclick=()=>cmd({action:'rec',on:!rs.on});
+$('hsd').onclick=()=>cmd({action:'rec',card:!rs.card});
+$('hre').onclick=()=>cmd({action:'rec'});
+$('hday').onchange=times;$('htime').onchange=()=>play($('htime').value);
+// hết một đoạn thì tự phát đoạn kế tiếp
+$('hvid').onended=()=>{const s=$('htime');if(s.selectedIndex>1){s.selectedIndex--;play(s.value)}};
 </script>

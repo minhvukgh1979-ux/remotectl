@@ -40,6 +40,52 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    private fun recordDialog() {
+        val on = RecordService.on(this)
+        val card = Recorder.useCard(this)
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Ghi camera 24/24")
+            .setMessage(Recorder.status(this))
+            .setPositiveButton(if (on) "Dừng ghi" else "Bật ghi") { _, _ -> RecordService.set(this, !on) }
+            .setNeutralButton(if (card) "Lưu vào máy" else "Lưu vào thẻ nhớ") { _, _ ->
+                if (!card && Recorder.card(this) == null)
+                    android.widget.Toast.makeText(this, "Không thấy thẻ nhớ", android.widget.Toast.LENGTH_LONG).show()
+                else Recorder.setCard(this, !card)
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+        val handler = android.os.Handler(mainLooper)
+        val refresh = object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing) return
+                dialog.setMessage(Recorder.status(this@MainActivity))
+                handler.postDelayed(this, 2000)
+            }
+        }
+        handler.postDelayed(refresh, 2000)
+        // mở app mà dịch vụ chưa chạy thì bật luôn
+        RecordService.sync(this)
+    }
+
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+    private val refreshRec = object : Runnable {
+        override fun run() {
+            findViewById<TextView>(R.id.textRec).text = Recorder.status(this@MainActivity)
+            ticker.postDelayed(this, 2000)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        RecordService.sync(this) // mở app mà việc ghi chưa chạy thì bật lại
+        ticker.post(refreshRec)
+    }
+
+    override fun onPause() {
+        ticker.removeCallbacks(refreshRec)
+        super.onPause()
+    }
+
     private fun showStatus() {
         findViewById<TextView>(R.id.textStatus).text =
             "Mở trên trình duyệt:\n${Tunnel.status}\n\nCùng wifi:\n${addresses()}\n\nMật khẩu: $token"
@@ -109,10 +155,12 @@ class MainActivity : AppCompatActivity() {
                 .setView(input)
                 .setPositiveButton("Lưu") { _, _ ->
                     prefs.edit().putString("rtsp", input.text.toString().trim()).apply()
+                    RecordService.sync(this)
                 }
                 .setNegativeButton("Hủy", null)
                 .show()
         }
+        findViewById<Button>(R.id.btnRecord).setOnClickListener { recordDialog() }
         findViewById<Button>(R.id.btnViewCamera).setOnClickListener {
             startActivity(Intent(this, CameraActivity::class.java))
         }
