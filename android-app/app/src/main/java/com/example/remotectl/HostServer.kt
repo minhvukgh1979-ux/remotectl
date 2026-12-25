@@ -76,16 +76,39 @@ object HostServer {
         password = value
         val v = viewer ?: return
         viewer = null
+        cameraOn = false
+        Camera.stop()
         Thread { runCatching { v.close(CloseCode.NormalClosure, "password", false) } }.start()
     }
 
     fun sendFrame(jpeg: ByteArray) {
         lastFrame = jpeg
+        if (!cameraOn) send(jpeg)
+    }
+
+    @Volatile private var cameraOn = false
+
+    fun sendCamera(jpeg: ByteArray) { if (cameraOn) send(jpeg) }
+
+    private fun camera(on: Boolean, note: (String) -> Unit) {
+        cameraOn = false
+        Camera.stop()
+        val c = app ?: return
+        if (!on) { lastFrame?.let { send(it) }; return }
+        val url = prefs?.getString("rtsp", "").orEmpty()
+        if (url.isEmpty()) return note("Chưa nhập địa chỉ camera trên điện thoại")
+        cameraOn = true
+        Camera.start(c, url, note)
+    }
+
+    @Synchronized private fun send(jpeg: ByteArray) {
         val v = viewer ?: return
         try { v.send(jpeg) } catch (e: IOException) { if (viewer === v) viewer = null }
     }
 
     fun stop() {
+        cameraOn = false
+        Camera.stop()
         server?.stop()
         server = null
         viewer = null
@@ -105,6 +128,14 @@ object HostServer {
                 val msg = JSONObject(message.textPayload)
                 if (viewer === this) {
                     if (msg.optString("action") == "quality") width = msg.optInt("w", 720).coerceIn(360, 1080)
+                    else if (msg.optString("action") == "camera") camera(msg.optBoolean("on")) { s ->
+                        send(JSONObject().put("type", "note").put("text", s).toString())
+                    }
+                    else if (msg.optString("action") == "ptz") {
+                        if (cameraOn) Ptz.move(prefs?.getString("rtsp", "").orEmpty(), msg.optString("dir")) { s ->
+                            send(JSONObject().put("type", "note").put("text", s).toString())
+                        }
+                    }
                     else if (msg.optString("action") == "ping") send(JSONObject().put("type", "pong").put("t", msg.optLong("t")).toString())
                     else if (msg.optString("action") == "update") {
                         app?.let { c ->
@@ -130,9 +161,11 @@ object HostServer {
                         } }
                     } else {
                         Logger.add("CMD", msg.optString("action") + if (onCommand == null) " (Trợ năng chưa bật)" else "")
-                        onCommand?.invoke(msg)
+                        if (!cameraOn) onCommand?.invoke(msg)
                     }
                 } else if (ok && msg.optString("type") == "auth" && checkToken(msg.optString("token"), password)) {
+                    cameraOn = false
+                    Camera.stop()
                     viewer = this
                     record(true, ip, device)
                     send("{\"type\":\"ok\"}")
@@ -148,7 +181,7 @@ object HostServer {
             } catch (e: Exception) { Logger.add("SERVER", "gói lỗi: $e") }
         }
         override fun onClose(code: CloseCode?, reason: String?, remote: Boolean) {
-            if (viewer === this) viewer = null
+            if (viewer === this) { viewer = null; cameraOn = false; Camera.stop() }
         }
         override fun onPong(pong: NanoWSD.WebSocketFrame?) {}
         override fun onException(exception: IOException?) {

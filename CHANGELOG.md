@@ -13,3 +13,6 @@
 - Lịch sử đăng nhập trên trang web.
 - Màn hình đăng nhập riêng, tự đặt được mật khẩu.
 - Ghi video màn hình từ trang web.
+
+- Xem camera RTSP trên trang web bằng nút Camera (thử nghiệm).
+- Xoay camera bằng nút mũi tên (ONVIF, thử nghiệm).

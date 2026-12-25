@@ -100,6 +100,19 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Hủy", null)
                 .show()
         }
+        findViewById<Button>(R.id.btnCamera).setOnClickListener {
+            val input = android.widget.EditText(this)
+            input.hint = "rtsp://admin:MATKHAU@192.168.1.105:554/onvif2"
+            input.setText(prefs.getString("rtsp", ""))
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Địa chỉ camera (RTSP)")
+                .setView(input)
+                .setPositiveButton("Lưu") { _, _ ->
+                    prefs.edit().putString("rtsp", input.text.toString().trim()).apply()
+                }
+                .setNegativeButton("Hủy", null)
+                .show()
+        }
         findViewById<Button>(R.id.btnNtfy).setOnClickListener {
             val t = Notify.enable(this)
             if (Tunnel.status.startsWith("https://")) Notify.send(this, Tunnel.status)
