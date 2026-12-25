@@ -12,11 +12,13 @@ object Ptz {
     private val queue = Executors.newSingleThreadExecutor()
 
     @Volatile var manualAt = 0L
+    @Volatile var movedAt = 0L
 
     fun move(rtsp: String, dir: String, auto: Boolean = false, note: (String) -> Unit) {
         if (!auto) {
             manualAt = System.currentTimeMillis()
             Patrol.stopTest() // bấm tay thì ngừng chạy thử
+            Spots.stop()
         }
         val (x, y) = when (dir) {
             "left" -> -0.5 to 0.0
@@ -50,6 +52,8 @@ object Ptz {
                     "<PanTilt x=\"$x\" y=\"$y\" xmlns=\"http://www.onvif.org/ver10/schema\"/></Velocity></ContinuousMove>")
                 Thread.sleep(400)
                 Logger.add("PTZ", "camera nhận lệnh $dir")
+                Spots.moved(dir)
+                movedAt = System.currentTimeMillis()
                 // lệnh dừng mà hỏng thì camera quay mãi, nên thử lại một lần
                 val halt = "<Stop $ns><ProfileToken>$token</ProfileToken><PanTilt>true</PanTilt></Stop>"
                 runCatching { call(ptz, halt) }.getOrElse { call(ptz, halt) }

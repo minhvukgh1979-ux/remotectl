@@ -50,8 +50,8 @@ class CameraActivity : AppCompatActivity() {
         row("◀" to { move("left") }, "▲" to { move("up") }, "▼" to { move("down") }, "▶" to { move("right") })
         row("▶ Thử mẫu xoay" to { tryPattern() }, "⏹ Dừng thử" to { Patrol.stopTest() })
         row("Kết nối lại" to { play() }, "Gửi log" to { share() })
-        row("🔊 Nghe / tắt tiếng" to { player?.let { it.volume = 1f - it.volume } }, "🎤 Thử mic" to { testMic() })
         row("⏰ Lịch phát tiếng" to { soundList() }, "🧠 Phát hiện" to { detectDialog() })
+        root.addView(SpotsPanel(this) { url })
         val talk = Button(this).apply { text = "🎙 Giữ để nói ra loa camera" }
         talk.setOnTouchListener { v, e ->
             when (e.action) {
@@ -107,32 +107,54 @@ class CameraActivity : AppCompatActivity() {
         status.text = "Đã nhả nút"
     }
 
-    private fun testMic() {
+    private fun record() {
         val mic = android.Manifest.permission.RECORD_AUDIO
         if (checkSelfPermission(mic) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             return requestPermissions(arrayOf(mic), 1)
-        status.text = "Đang thu 3 giây, hãy nói..."
-        Thread {
+        val on = java.util.concurrent.atomic.AtomicBoolean(true)
+        val file = "ghi_" + System.currentTimeMillis()
+        val worker = Thread {
             runCatching {
-                val data = ByteArray(8000 * 2 * 3)
-                val r = android.media.AudioRecord(1, 8000, 16, 2, data.size)
-                r.startRecording()
-                var n = 0
-                while (n < data.size) { val k = r.read(data, n, data.size - n); if (k <= 0) break; n += k }
-                r.release()
-                runOnUiThread { status.text = "Đang phát lại" }
-                Sounds.talk(android.util.Base64.encodeToString(data, 0))
+                val r = android.media.AudioRecord(1, 8000, 16, 2, 6400)
+                try {
+                    java.io.File(Sounds.dir(this), file).outputStream().use { out ->
+                        r.startRecording()
+                        val data = ByteArray(640)
+                        var total = 0
+                        while (on.get() && total < 16000 * 30) {
+                            val n = r.read(data, 0, data.size)
+                            if (n <= 0) break
+                            out.write(data, 0, n); total += n
+                        }
+                    }
+                } finally { r.release() }
             }.onFailure { Logger.error("SOUND", it) }
-        }.start()
+        }.apply { start() }
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Đang ghi âm, tối đa 30 giây")
+            .setPositiveButton("Xong") { _, _ ->
+                on.set(false); worker.join(1000)
+                edit(-1, org.json.JSONObject().put("name", "Ghi âm").put("file", file).put("on", false))
+            }
+            .setOnCancelListener { on.set(false) }.show()
+    }
+
+    private fun addScript() {
+        val names = Sounds.scripts.map { it.first }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Kịch bản nói").setItems(names) { _, i ->
+            val (name, say) = Sounds.scripts[i]
+            edit(-1, org.json.JSONObject().put("name", name).put("say", say).put("on", false))
+        }.show()
     }
 
     private fun soundList() {
         val a = Sounds.load(this)
-        val names = Array(a.length()) { a.getJSONObject(it).optString("name") } + arrayOf("+ Thêm lời đọc", "+ Thêm nhạc")
+        val names = Array(a.length()) { a.getJSONObject(it).optString("name") } + arrayOf("+ Thêm lời đọc", "+ Thêm nhạc", "+ Kịch bản cảnh báo", "● Ghi âm lời nói")
         androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Lịch phát tiếng").setItems(names) { _, i ->
             when (i) {
                 a.length() -> edit(-1, org.json.JSONObject().put("name", "Lời nhắc").put("say", "Xin chào"))
                 a.length() + 1 -> startActivityForResult(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("audio/*"), 2)
+                a.length() + 2 -> addScript()
+                a.length() + 3 -> record()
                 else -> edit(i, a.getJSONObject(i))
             }
         }.show()
@@ -201,7 +223,7 @@ class CameraActivity : AppCompatActivity() {
         note(Detector.status + "\nKênh ntfy: " + (Notify.topic(this) ?: "bật thông báo rồi lưu để tạo"))
         check("on", "Bật phát hiện")
         pick("ms", "Tốc độ", listOf(2000, 1000, 333), listOf("1 hình / 2 giây", "1 hình / giây", "3 hình / giây"))
-        check("person", "Người"); check("pet", "Chó mèo"); check("car", "Ô tô"); check("moto", "Xe máy")
+        check("motion", "Dễ nhất: có gì chuyển động là báo"); check("person", "Người"); check("pet", "Chó mèo"); check("car", "Ô tô"); check("moto", "Xe máy")
         pick("level", "Độ nhạy", listOf(0, 1, 2), listOf("Thấp", "Vừa", "Cao"))
         pick("from", "Từ giờ", (0..23).toList(), (0..23).map { "$it giờ" })
         pick("to", "Đến giờ", (1..24).toList(), (1..24).map { "$it giờ" })

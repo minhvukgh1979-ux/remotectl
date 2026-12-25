@@ -11,7 +11,8 @@ object Talk {
     private var camera: CameraTalk? = null
     private var idle: ScheduledFuture<*>? = null
 
-    fun start(rtsp: String, note: (String) -> Unit) {
+    fun start(rtsp: String, auto: Boolean = false, note: (String) -> Unit) {
+        if (!auto) Sounds.hush()
         queue.execute {
             end()
             try {

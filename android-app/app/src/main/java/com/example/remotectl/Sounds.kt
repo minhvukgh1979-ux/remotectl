@@ -15,7 +15,6 @@ object Sounds {
     private val main = Handler(Looper.getMainLooper())
     private val last = HashMap<String, Long>()
     private var tts: TextToSpeech? = null
-    private var player: MediaPlayer? = null
     private var app: Context? = null
 
     fun dir(c: Context) = File(c.filesDir, "sounds").apply { mkdirs() }
@@ -37,7 +36,7 @@ object Sounds {
                     val key = s.optString("name") + s.optString("say") + s.optString("file")
                     val now = SystemClock.elapsedRealtime()
                     val before = last[key]
-                    if (s.optBoolean("on", true) && inside && player?.isPlaying != true && tts?.isSpeaking != true &&
+                    if (s.optBoolean("on", true) && inside && !busy &&
                         (before == null || now - before >= s.optInt("every", 60).coerceAtLeast(1) * 60_000L)) {
                         last[key] = now
                         play(c, s)
@@ -55,30 +54,121 @@ object Sounds {
         main.post(tick)
     }
 
+    /** Câu cảnh báo soạn sẵn. */
+    val scripts = listOf(
+        "Cảnh báo" to "Cảnh báo, khu vực này có camera giám sát. Mời bạn rời đi.",
+        "Đang ghi hình" to "Chú ý, bạn đang bị ghi hình. Không được chạm vào đồ đạc.",
+        "Khu riêng tư" to "Đây là khu vực riêng tư, không phận sự miễn vào.",
+        "Hỏi khách" to "Xin chào, bạn cần gặp ai? Vui lòng đợi một chút.",
+        "Giữ trật tự" to "Đã khuya rồi, vui lòng giữ trật tự.")
+
+    private val loud = Executors.newSingleThreadExecutor()
+    private val turn = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile private var busy = false
+
+    /** Người dùng giữ nút nói thì ngắt tiếng đang phát theo lịch. */
+    fun hush() { turn.incrementAndGet() }
+
+    /** Phát ra loa camera. */
     fun play(c: Context, s: JSONObject) {
-        main.post {
+        val app = c.applicationContext
+        val mine = turn.incrementAndGet()
+        busy = true
+        loud.execute {
             runCatching {
+                if (mine != turn.get()) return@runCatching
                 val file = s.optString("file")
-                if (file.isNotEmpty()) {
-                    player?.release()
-                    player = MediaPlayer().apply {
-                        setDataSource(File(dir(c), File(file).name).path)
-                        prepare()
-                        start()
-                    }
-                } else {
-                    val say = s.optString("say")
-                    val t = tts
-                    if (t != null) t.speak(say, TextToSpeech.QUEUE_FLUSH, null, "s")
-                    else tts = TextToSpeech(c.applicationContext) { status ->
-                        if (status == TextToSpeech.SUCCESS) {
-                            tts?.language = Locale("vi", "VN")
-                            tts?.speak(say, TextToSpeech.QUEUE_FLUSH, null, "s")
-                        } else { tts = null; Logger.add("SOUND", "máy không đọc được chữ") }
+                val pcm = if (file.startsWith("ghi_")) File(dir(app), File(file).name).readBytes()
+                    else if (file.isNotEmpty()) decode(File(dir(app), File(file).name))
+                    else speech(app, s.optString("say"))
+                if (pcm.isEmpty() || mine != turn.get()) return@runCatching
+                Talk.start(prefs(app).getString("rtsp", "").orEmpty(), true) {}
+                var at = 0
+                while (at < pcm.size && mine == turn.get()) {
+                    val end = minOf(pcm.size, at + 1600) // 0,1 giây
+                    Talk.send(pcm.copyOfRange(at, end))
+                    at = end
+                    Thread.sleep(100)
+                }
+                if (mine == turn.get()) Talk.stop()
+            }.onFailure { Logger.error("SOUND", it) }
+            if (mine == turn.get()) busy = false
+        }
+    }
+
+    private fun speech(c: Context, say: String): ByteArray {
+        val ready = java.util.concurrent.CountDownLatch(1)
+        if (tts == null) {
+            main.post { tts = TextToSpeech(c) { ready.countDown() } }
+            ready.await(10, java.util.concurrent.TimeUnit.SECONDS)
+        }
+        val t = tts ?: return ByteArray(0)
+        t.language = Locale("vi", "VN")
+        val out = File(c.cacheDir, "say.wav").apply { delete() }
+        val done = java.util.concurrent.CountDownLatch(1)
+        t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onDone(id: String?) = done.countDown()
+            @Deprecated("") override fun onError(id: String?) = done.countDown()
+        })
+        t.synthesizeToFile(say, null, out, "f")
+        done.await(30, java.util.concurrent.TimeUnit.SECONDS)
+        return if (out.length() > 44) decode(out) else ByteArray(0)
+    }
+
+    /** Giải mã tệp âm thanh thành PCM 16 bit, 8 kHz, một kênh; tối đa 60 giây. */
+    private fun decode(f: File): ByteArray {
+        val ex = MediaExtractor()
+        ex.setDataSource(f.path)
+        val format = ex.getTrackFormat(0)
+        ex.selectTrack(0)
+        var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+        val raw = java.io.ByteArrayOutputStream()
+        try {
+            codec.configure(format, null, null, 0)
+            codec.start()
+            val info = MediaCodec.BufferInfo()
+            var fed = false
+            var idle = 0
+            while (idle < 200 && raw.size() < rate * channels * 2 * 60) {
+                if (!fed) {
+                    val i = codec.dequeueInputBuffer(10_000)
+                    if (i >= 0) {
+                        val n = ex.readSampleData(codec.getInputBuffer(i)!!, 0)
+                        fed = n < 0
+                        codec.queueInputBuffer(i, 0, maxOf(n, 0), maxOf(ex.sampleTime, 0),
+                            if (fed) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                        ex.advance()
                     }
                 }
-            }.onFailure { Logger.error("SOUND", it) }
+                val o = codec.dequeueOutputBuffer(info, 10_000)
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    rate = codec.outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    channels = codec.outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                } else if (o >= 0) {
+                    val b = ByteArray(info.size)
+                    codec.getOutputBuffer(o)!!.apply { position(info.offset); get(b) }
+                    raw.write(b)
+                    codec.releaseOutputBuffer(o, false)
+                    idle = 0
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                } else idle++
+            }
+        } finally { codec.release(); ex.release() }
+        val src = java.nio.ByteBuffer.wrap(raw.toByteArray()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val frames = src.limit() / channels
+        val n = (frames.toLong() * 8000 / rate).toInt()
+        val out = java.nio.ByteBuffer.allocate(n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        // lấy trung bình các mẫu trong mỗi khoảng cho đỡ rè khi hạ tần số
+        for (i in 0 until n) {
+            val a = (i.toLong() * rate / 8000).toInt()
+            val z = minOf(frames, maxOf(a + 1, ((i + 1L) * rate / 8000).toInt()))
+            var sum = 0
+            for (k in a until z) sum += src.get(k * channels)
+            out.putShort((sum / (z - a)).toShort())
         }
+        return out.array()
     }
 
     private val speaker = Executors.newSingleThreadExecutor()

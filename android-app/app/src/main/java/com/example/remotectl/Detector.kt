@@ -49,28 +49,48 @@ object Detector {
     private fun analyse(jpeg: ByteArray) {
         val c = app ?: return
         val (s, url) = active ?: return
-        val m = model ?: return
+        val motion = s.getBoolean("motion")
+        val m = model
+        if (!motion && m == null) return
         val now = SystemClock.elapsedRealtime()
         alive = now
         if (now - last < gap(s)) return
         last = now
         val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
-        val seen = m.detect(BitmapImageBuilder(bitmap).build()).detections()
+        if (motion) { if (moving(bitmap, s.getInt("level"))) found(c, s, "motion"); return }
+        val seen = m!!.detect(BitmapImageBuilder(bitmap).build()).detections()
         if (s.getBoolean("follow")) follow(s, url, seen.map { d -> d.boundingBox().let {
             Triple(it.centerX() / bitmap.width, it.centerY() / bitmap.height, it.width() * it.height())
         } })
         seen.firstOrNull()?.let { found(c, s, it.categories()[0].categoryName()) }
     }
+    private var before: IntArray? = null
+
+    /** So hai hình thu nhỏ; bỏ qua khi camera đang xoay hoặc cả khung đổi (bật đèn, hồng ngoại). */
+    private fun moving(picture: android.graphics.Bitmap, level: Int): Boolean {
+        if (System.currentTimeMillis() - Ptz.movedAt < 4000) { before = null; return false }
+        val small = android.graphics.Bitmap.createScaledBitmap(picture, 64, 36, true)
+        val px = IntArray(64 * 36)
+        small.getPixels(px, 0, 64, 0, 0, 64, 36)
+        for (i in px.indices) px[i] = ((px[i] shr 16 and 255) + (px[i] shr 8 and 255) + (px[i] and 255)) / 3
+        val old = before
+        before = px
+        if (old == null) return false
+        val shift = (px.sum() - old.sum()) / px.size
+        val part = px.indices.count { Math.abs(px[it] - old[it] - shift) > 25 }.toFloat() / px.size
+        return part > floatArrayOf(0.04f, 0.015f, 0.006f)[level.coerceIn(0, 2)] && part < 0.7f
+    }
+
     @Volatile var followedAt = 0L
     private var target: Pair<Float, Float>? = null // tâm đối tượng đang bám, tính theo tỉ lệ khung
     private var streak = 0
     private var missedAt = 0L
     @Volatile var status = "Đang tắt"
-    private val names = mapOf("person" to "Người", "cat" to "Mèo", "dog" to "Chó", "car" to "Ô tô", "motorcycle" to "Xe máy")
+    private val names = mapOf("person" to "Người", "cat" to "Mèo", "dog" to "Chó", "car" to "Ô tô", "motorcycle" to "Xe máy", "motion" to "Chuyển động")
 
     private fun prefs(c: Context) = c.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
     fun config(c: Context): JSONObject {
-        val o = JSONObject("""{"on":false,"ms":1000,"person":true,"pet":false,"car":false,"moto":false,"level":1,"from":0,"to":24,"follow":false,"flip":false,"mark":true,"notify":true,"say":false,"text":"Xin chào","cool":60,"hot":true,"temp":42}""")
+        val o = JSONObject("""{"on":false,"motion":false,"ms":1000,"person":true,"pet":false,"car":false,"moto":false,"level":1,"from":0,"to":24,"follow":false,"flip":false,"mark":true,"notify":true,"say":false,"text":"Xin chào","cool":60,"hot":true,"temp":42}""")
         val saved = JSONObject(prefs(c).getString("detect", "{}")!!)
         for (k in saved.keys()) o.put(k, saved.get(k))
         return o
@@ -137,8 +157,10 @@ object Detector {
         if (s.getBoolean("pet")) wanted.addAll(listOf("cat", "dog"))
         if (s.getBoolean("car")) wanted.add("car")
         if (s.getBoolean("moto")) wanted.add("motorcycle")
-        if (wanted.isEmpty()) return
-        model = ObjectDetector.createFromOptions(c, ObjectDetector.ObjectDetectorOptions.builder()
+        before = null
+        val motion = s.getBoolean("motion")
+        if (!motion && wanted.isEmpty()) return
+        if (!motion) model = ObjectDetector.createFromOptions(c, ObjectDetector.ObjectDetectorOptions.builder()
             .setBaseOptions(BaseOptions.builder().setModelAssetPath("efficientdet_lite0.tflite").build())
             .setScoreThreshold(floatArrayOf(0.65f, 0.5f, 0.35f)[s.getInt("level").coerceIn(0, 2)])
             .setCategoryAllowlist(wanted).setMaxResults(5).build())

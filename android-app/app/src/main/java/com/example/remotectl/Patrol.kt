@@ -18,6 +18,7 @@ object Patrol {
 
     /** Chạy thử một lượt, mỗi bước cách 3 giây. Được gọi cả khi đang tắt ghi. */
     fun test(url: String, steps: String, note: (String) -> Unit) {
+        Spots.stop()
         main.post {
             cancel()
             if (url.isEmpty()) return@post note("Chưa nhập địa chỉ camera")

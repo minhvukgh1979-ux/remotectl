@@ -184,6 +184,9 @@ object HostServer {
                             send(JSONObject().put("type", "note").put("text", s).toString())
                         }
                     }
+                    else if (msg.optString("action") == "spots") {
+                        app?.let { send(Spots.action(it, prefs?.getString("rtsp", "").orEmpty(), msg).toString()) }
+                    }
                     else if (msg.optString("action") == "ptztest") {
                         if (msg.optBoolean("stop")) Patrol.stopTest()
                         else Patrol.test(prefs?.getString("rtsp", "").orEmpty(),
@@ -210,6 +213,12 @@ object HostServer {
                     }
                     else if (msg.optString("action") == "sounds") app?.let { c ->
                         msg.optJSONArray("save")?.let { Sounds.save(c, it) }
+                        if (msg.has("rec")) {
+                            val file = "ghi_" + System.currentTimeMillis()
+                            java.io.File(Sounds.dir(c), file).writeBytes(android.util.Base64.decode(msg.optString("rec"), android.util.Base64.DEFAULT))
+                            Sounds.save(c, Sounds.load(c).put(JSONObject().put("name", "Ghi âm").put("file", file)
+                                .put("every", 60).put("from", 6).put("to", 22).put("on", false)))
+                        }
                         msg.optJSONObject("test")?.let { Sounds.play(c, it) }
                         send(JSONObject().put("type", "sounds").put("items", Sounds.load(c)).toString())
                     }

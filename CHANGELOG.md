@@ -1,3 +1,5 @@
+- Lịch phát tiếng ra loa camera, kịch bản cảnh báo, ghi âm; phát hiện mọi chuyển động; bỏ nút thử mic và nghe.
+- Vị trí đặt tên, đi tuần lần lượt và bản đồ nhỏ, trên app và web (thử nghiệm).
 - Mẫu xoay "Quét toàn vùng", chỉnh được số nấc ngang và dọc.
 - Giữ nút để nói ra loa camera, trên app và web (thử nghiệm).
 - Chạy thử mẫu xoay, kho mẫu xoay có sẵn, xóa được mẫu.
