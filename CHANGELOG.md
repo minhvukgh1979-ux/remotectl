@@ -1,3 +1,4 @@
+- Mất kết nối thì trang web đang mở tự tìm và hiện link mới
 - Cập nhật app từ trang web, tự bấm cài và tự bật lại server (thử nghiệm)
 - Gửi link mới qua ntfy (tự bật trong app)
 - Ghi nhật ký, tải về từ trang web

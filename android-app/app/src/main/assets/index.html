@@ -3,7 +3,7 @@
 <style>body{margin:0;padding:8px;font-family:system-ui;background:#111;color:#eee;text-align:center}
 select,input,button{font-size:16px;padding:8px;margin:3px}body{overflow:auto}:fullscreen #st{display:none}
 #s{width:min(100%,calc((100vh - 130px)*var(--r,.625)));height:auto;touch-action:none;user-select:none}</style>
-<div id="login" style="margin-top:25vh"><h2>🔒 Đăng nhập RemoteCtl</h2><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Đăng nhập</button><p id="err"></p></div>
+<div id="login" style="margin-top:25vh"><h2>🔒 Đăng nhập RemoteCtl</h2><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Đăng nhập</button><p id="err"></p><p id="newlink"></p></div>
 <div id="app" hidden>
 <div><label>Độ phân giải <select id="res"><option value="480">Thấp (480) – mượt</option><option value="720" selected>Vừa (720)</option><option value="1080">Cao (1080) – nét</option></select></label>
 <label>Cỡ xem <select id="size"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select></label></div>
@@ -18,17 +18,37 @@ const $=id=>document.getElementById(id);let ws,start,url;
 const cmd=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
 $('go').onclick=()=>{
   if(ws)ws.close();
+  stopFind();
   const w=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);w.binaryType='blob';
   w.onopen=()=>w.send(JSON.stringify({type:'auth',token:$('pw').value.trim()}));
   w.onmessage=e=>{
     if(typeof e.data==='string'){const m=JSON.parse(e.data);
-      if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{$('st').textContent='Đã kết nối';show(true);quality()}return}
+      if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{$('st').textContent='Đã kết nối';show(true);quality()}return}
     frames++;bytes+=e.data.size;
     const old=url;url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
     $('s').src=url;if(old)URL.revokeObjectURL(old);
   };
-  w.onclose=()=>{if(w!==ws)return;stopRec();show(false);$('err').textContent='Sai mật khẩu hoặc mất kết nối';$('s').removeAttribute('src')};
+  w.onclose=()=>{if(w!==ws)return;stopRec();show(false);$('err').textContent='Sai mật khẩu hoặc mất kết nối';$('s').removeAttribute('src');findLink()};
 };
+// mất kết nối thì hỏi ntfy xem máy đã có link mới chưa (tối đa 10 phút)
+let topic=null,finder=null;
+function stopFind(){clearInterval(finder);$('newlink').textContent=''}
+function findLink(){
+  if(!topic)return;
+  stopFind();let tries=0;$('newlink').textContent='Đang chờ link mới...';
+  finder=setInterval(async()=>{
+    if(++tries>60){clearInterval(finder);$('newlink').textContent='Chưa thấy link mới. Mở https://ntfy.sh/'+topic;return}
+    try{
+      const text=await(await fetch('https://ntfy.sh/'+topic+'/json?poll=1')).text();
+      const links=text.trim().split('\n').filter(Boolean).map(l=>JSON.parse(l).message)
+        .filter(u=>/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(u));
+      const link=links.pop();
+      if(!link||link===location.origin)return;
+      const a=document.createElement('a');a.href=link;a.textContent='Mở link mới: '+link;a.style.color='#8cf';
+      $('newlink').replaceChildren(a);
+    }catch(e){}
+  },10000);
+}
 const show=on=>{$('app').hidden=!on;$('login').hidden=on;if(on){$('pw').value='';$('err').textContent=''}};
 $('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
 const pos=e=>{const r=$('s').getBoundingClientRect();

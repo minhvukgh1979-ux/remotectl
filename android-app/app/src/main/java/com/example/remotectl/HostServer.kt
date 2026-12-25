@@ -107,6 +107,11 @@ object HostServer {
                     if (msg.optString("action") == "quality") width = msg.optInt("w", 720).coerceIn(360, 1080)
                     else if (msg.optString("action") == "ping") send(JSONObject().put("type", "pong").put("t", msg.optLong("t")).toString())
                     else if (msg.optString("action") == "update") {
+                        app?.let { c ->
+                            // bật ntfy để trang đang mở tìm được link mới
+                            send(JSONObject().put("type", "topic").put("topic", Notify.enable(c)).toString())
+                            if (Tunnel.status.startsWith("https://")) Notify.send(c, Tunnel.status)
+                        }
                         app?.let { c -> Updater.install(c) { s -> runCatching {
                             send(JSONObject().put("type", "note").put("text", s).toString()) } } }
                     } else if (msg.optString("action") == "getlog") {
@@ -120,6 +125,9 @@ object HostServer {
                     record(true, ip, device)
                     send("{\"type\":\"ok\"}")
                     send(JSONObject().put("type", "log").put("items", history()).toString())
+                    app?.let { c -> Notify.topic(c) }?.let {
+                        send(JSONObject().put("type", "topic").put("topic", it).toString())
+                    }
                     lastFrame?.let { send(it) }
                 } else {
                     record(false, ip, device)
