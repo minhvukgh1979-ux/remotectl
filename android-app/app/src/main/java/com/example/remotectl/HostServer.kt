@@ -116,6 +116,18 @@ object HostServer {
                             send(JSONObject().put("type", "note").put("text", s).toString()) } } }
                     } else if (msg.optString("action") == "getlog") {
                         send(JSONObject().put("type", "logfile").put("text", Logger.dump()).toString())
+                    } else if (msg.optString("action") == "getclip") {
+                        Logger.add("CMD", "getclip")
+                        app?.let { c -> android.os.Handler(c.mainLooper).post {
+                            val text = runCatching {
+                                (c.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                                    .primaryClip?.getItemAt(0)?.coerceToText(c)?.toString()
+                            }.getOrNull() ?: ""
+                            // gửi ở luồng khác vì không được dùng mạng trên luồng chính
+                            Thread { runCatching {
+                                send(JSONObject().put("type", "clip").put("text", text).toString())
+                            } }.start()
+                        } }
                     } else {
                         Logger.add("CMD", msg.optString("action") + if (onCommand == null) " (Trợ năng chưa bật)" else "")
                         onCommand?.invoke(msg)

@@ -1,3 +1,6 @@
+- Copy và dán chữ hai chiều giữa máy tính và máy bảng
+- Sửa lỗi kéo hình bị trình duyệt nhấc cả ảnh lên
+- Chế độ Gõ trực tiếp bằng bàn phím máy tính (bật/tắt trên trang web)
 - Mất kết nối thì trang web đang mở tự tìm và hiện link mới
 - Cập nhật app từ trang web, tự bấm cài và tự bật lại server (thử nghiệm)
 - Gửi link mới qua ntfy (tự bật trong app)

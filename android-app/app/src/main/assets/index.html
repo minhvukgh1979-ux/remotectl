@@ -2,15 +2,17 @@
 <title>RemoteCtl</title>
 <style>body{margin:0;padding:8px;font-family:system-ui;background:#111;color:#eee;text-align:center}
 select,input,button{font-size:16px;padding:8px;margin:3px}body{overflow:auto}:fullscreen #st{display:none}
-#s{width:min(100%,calc((100vh - 130px)*var(--r,.625)));height:auto;touch-action:none;user-select:none}</style>
+#s{width:min(100%,calc((100vh - 130px)*var(--r,.625)));height:auto;touch-action:none;user-select:none;-webkit-user-drag:none}</style>
 <div id="login" style="margin-top:25vh"><h2>🔒 Đăng nhập RemoteCtl</h2><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Đăng nhập</button><p id="err"></p><p id="newlink"></p></div>
 <div id="app" hidden>
 <div><label>Độ phân giải <select id="res"><option value="480">Thấp (480) – mượt</option><option value="720" selected>Vừa (720)</option><option value="1080">Cao (1080) – nét</option></select></label>
 <label>Cỡ xem <select id="size"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select></label></div>
 <p id="st">Chưa kết nối</p><div id="speed"></div><img id="s" draggable="false" alt="">
 <div><button id="rec">⏺ Ghi video</button><button id="full">⛶ Toàn màn hình</button><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></div>
+<div><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></div>
+<textarea id="clip" rows="3" style="width:min(90%,500px)" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea>
 <div><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button> <span id="note"></span></div>
-<div><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button></div>
+<div><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button> <label><input id="live" type="checkbox"> ⌨ Gõ trực tiếp</label></div>
 <details style="text-align:left;font-size:13px"><summary>Lịch sử đăng nhập</summary><ul id="log"></ul></details>
 </div>
 <script>
@@ -23,7 +25,7 @@ $('go').onclick=()=>{
   w.onopen=()=>w.send(JSON.stringify({type:'auth',token:$('pw').value.trim()}));
   w.onmessage=e=>{
     if(typeof e.data==='string'){const m=JSON.parse(e.data);
-      if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{$('st').textContent='Đã kết nối';show(true);quality()}return}
+      if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{$('st').textContent='Đã kết nối';show(true);quality()}return}
     frames++;bytes+=e.data.size;
     const old=url;url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
     $('s').src=url;if(old)URL.revokeObjectURL(old);
@@ -120,5 +122,37 @@ function saveLog(text){
 }
 $('upd').onclick=()=>confirm('Cập nhật sẽ ngắt kết nối. Nếu lỗi, phải có người bấm trên máy. Tiếp tục?')&&cmd({action:'update'});
 $('dl').onclick=()=>cmd({action:'getlog'});
-$('send').onclick=()=>{cmd({action:'text',value:$('tx').value});$('tx').value=''};
+$('send').onclick=()=>{clearTimeout(typing);typing=null;cmd({action:'text',value:$('tx').value});$('tx').value=''};
+// Gõ trực tiếp: mỗi lần gõ, cả nội dung ô này được đưa sang ô đang chọn trên máy
+let typing=null;
+const liveOn=()=>$('live').checked;
+try{$('live').checked=localStorage.getItem('live')==='1'}catch(e){}
+$('live').onchange=()=>{try{localStorage.setItem('live',liveOn()?'1':'0')}catch(e){}$('tx').value='';if(liveOn())$('tx').focus()};
+const sendLive=()=>{clearTimeout(typing);typing=null;cmd({action:'text',value:$('tx').value})};
+$('tx').addEventListener('input',()=>{if(liveOn()){clearTimeout(typing);typing=setTimeout(sendLive,150)}});
+$('tx').addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing)return;
+  if(!liveOn())return $('send').click();
+  if(typing)sendLive();
+  $('tx').value='';
+});
+// chạm ô khác thì bắt đầu chữ mới
+$('s').addEventListener('pointerdown',()=>{if(liveOn()){if(typing)sendLive();$('tx').value=''}});
+$('s').addEventListener('pointerup',()=>{if(liveOn())$('tx').focus({preventScroll:true})});
+// không cho trình duyệt kéo ảnh hoặc bôi đen khi đang vuốt
+$('s').addEventListener('dragstart',e=>e.preventDefault());
+$('s').addEventListener('mousedown',e=>{e.preventDefault();getSelection().removeAllRanges()});
+function gotClip(t){
+  $('clip').value=t;
+  if(!t){$('note').textContent='Máy chưa có chữ nào được copy';return}
+  navigator.clipboard?.writeText(t).then(()=>$('note').textContent='Đã copy vào máy tính')
+    .catch(()=>$('note').textContent='Bôi đen ô chữ rồi Ctrl+C');
+}
+$('copy').onclick=()=>cmd({action:'getclip'});
+$('paste').onclick=async()=>{
+  // ô trống thì lấy luôn từ bộ nhớ tạm của máy tính
+  let t=$('clip').value;
+  if(!t){try{t=await navigator.clipboard.readText()}catch(e){$('note').textContent='Dán chữ vào ô (Ctrl+V) rồi bấm lại';return}}
+  if(t){cmd({action:'paste',value:t});$('clip').value=''}
+};
 </script>

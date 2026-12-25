@@ -75,6 +75,11 @@ class ControlAccessibilityService : AccessibilityService() {
                 )
             }
             "text" -> typeText(cmd.optString("value"))
+            "paste" -> {
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("RemoteCtl", cmd.optString("value")))
+                findFocusedEditable(rootInActiveWindow)?.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            }
             "key" -> when (cmd.optString("value")) {
                 "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
                 "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
