@@ -88,7 +88,7 @@ object Scenarios {
         val o = load(c)
         o.getJSONArray("moves").remove(index)
         val list = o.getJSONArray("list")
-        for (i in 0 until list.length()) list.getJSONObject(i).let {
+        for (i in 0 until list.length()) list.getJSONObject(i).also {
             val move = it.optInt("move", -1)
             if (move == index) it.put("move", -1) else if (move > index) it.put("move", move - 1)
         }

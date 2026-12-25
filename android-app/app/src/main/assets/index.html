@@ -25,6 +25,11 @@ section.shut>h3::after{content:"▸"}section.shut>:not(h3){display:none}
 #s{width:min(100%,calc((100vh - 170px)*var(--r,.625)));height:auto;touch-action:none;user-select:none;-webkit-user-drag:none}
 :fullscreen #st{display:none}
 .zoombox{overflow:hidden}.zoombox>*{transform-origin:center}body:not(.cam) .zm{display:none}
+body{background:linear-gradient(#172130,#10161e 320px) no-repeat #10161e}
+button,select,input{min-height:44px;transition:background .15s,transform .1s}
+button:hover{background:#2e3d53}button:active{transform:scale(.96)}
+nav{position:sticky;top:0;z-index:5;background:#121a25ee}
+#s{border-radius:12px}
 </style>
 <div id="login" style="margin-top:22vh"><h2>Đăng nhập RemoteCtl</h2><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Đăng nhập</button><p id="err"></p><p id="newlink"></p></div>
 <div id="app" hidden>
@@ -33,10 +38,11 @@ section.shut>h3::after{content:"▸"}section.shut>:not(h3){display:none}
 <div><select id="res" aria-label="Độ phân giải"><option value="480">Mượt (480)</option><option value="720" selected>Vừa (720)</option><option value="1080">Nét (1080)</option></select><select id="size" aria-label="Cỡ xem"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select><button id="full">⛶ Toàn màn hình</button></div>
 <div class="pm">
 <section><div id="ptz" hidden><button data-p="left" aria-label="Xoay trái">◀</button><button data-p="up" aria-label="Xoay lên">▲</button><button data-p="down" aria-label="Xoay xuống">▼</button><button data-p="right" aria-label="Xoay phải">▶</button></div><button id="rec">⏺ Ghi video về máy tính</button></section>
+<section><h3>Phát hiện đối tượng</h3><p id="dst"></p><div id="det"></div><button id="dsave">Lưu cài đặt phát hiện</button></section>
 <section><h3>Âm thanh</h3><button id="hear">🔈 Nghe camera</button><button id="mic">🎤 Bật mic nói</button><p>Tiếng bạn nói phát ra loa điện thoại.</p></section>
 <section><h3>Lịch phát tiếng</h3><div id="snd"></div><button id="sndadd">+ Thêm lời đọc</button><button id="sndsave">Lưu lịch</button><p>Thêm tệp nhạc trên app điện thoại.</p></section>
 <section><h3>Đầu ghi trên điện thoại</h3><p id="recinfo">Đang đọc...</p><button id="hon">Bật/dừng ghi</button><button id="hsd">Đổi nơi lưu</button></section>
-<section><h3>Xem lại</h3><select id="hday" aria-label="Ngày"></select><select id="htime" aria-label="Giờ"></select><button id="hre">↻ Làm mới</button><div id="tl"></div><div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div><p id="now"></p><video id="hvid" controls autoplay muted playsinline style="width:100%"></video></section>
+<section><h3>Xem lại</h3><select id="hday" aria-label="Ngày"></select><select id="htime" aria-label="Giờ"></select><button id="hre">↻ Làm mới</button><div id="tl"></div><div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div><p id="now"></p><div id="ev"></div><video id="hvid" controls autoplay muted playsinline style="width:100%"></video></section>
 <section><h3>Kịch bản ghi</h3><label>Đang dùng <select id="sel"></select></label><div id="sc"></div><button id="scadd">+ Thêm từ mẫu</button><button id="scsave">Lưu kịch bản</button></section>
 <section><h3>Mẫu tự xoay camera</h3><div id="mv"></div><select id="tpl" aria-label="Mẫu có sẵn"></select><button id="mvadd">+ Lấy mẫu</button><button id="mvsave">Lưu mẫu</button><button id="mvstop">⏹ Dừng chạy thử</button><p id="mvnote" role="status"></p></section>
 <section><h3>Dung lượng</h3><meter id="disk" min="0" max="1" value="0"></meter><p id="disktext"></p><p><label>Xóa khi còn trống dưới <select id="kg"></select></label> <label>mỗi đợt <select id="bn"></select></label></p><div id="days"></div></section>
@@ -62,7 +68,7 @@ $('go').onclick=()=>{
   w.onopen=()=>w.send(JSON.stringify({type:'auth',token:$('pw').value.trim()}));
   w.onmessage=e=>{
     if(typeof e.data==='string'){const m=JSON.parse(e.data);
-      if(m.type==='screen')showScreen(m);else if(m.type==='loc')showLoc(m);else if(m.type==='rec')showRec(m);else if(m.type==='sounds'){snds=m.items;showSnd()}else if(m.type==='device')showDev(m);else if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=$('mvnote').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality();cmd({action:'screen'})}return}
+      if(m.type==='screen')showScreen(m);else if(m.type==='loc')showLoc(m);else if(m.type==='rec'){showRec(m);showEv()}else if(m.type==='detect')showDet(m);else if(m.type==='sounds'){snds=m.items;showSnd()}else if(m.type==='device')showDev(m);else if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=$('mvnote').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality();cmd({action:'screen'})}return}
     bytes+=e.data.byteLength;const h=new Uint8Array(e.data,0,2);
     if(h[0]===65&&h[1]===85){playAudio(e.data);return}
     frames++;
@@ -157,7 +163,7 @@ function stopRec(){
 let cam=false;
 const setCam=on=>{cam=on;$('ptz').hidden=!on;document.body.classList.toggle('cam',on);
   $('tabm').setAttribute('aria-selected',on);$('tabc').setAttribute('aria-selected',!on);if(on)cmd({action:'rec'})};
-const openTab=on=>{if(on===cam)return;zooms.forEach(z=>z());if(on)cmd({action:'sounds'});else stopMic();stopRec();$('note').textContent='';cmd({action:'camera',on});setCam(on)};
+const openTab=on=>{if(on===cam)return;zooms.forEach(z=>z());if(on){cmd({action:'sounds'});cmd({action:'detect'})}else stopMic();stopRec();$('note').textContent='';cmd({action:'camera',on});setCam(on)};
 $('tabc').onclick=()=>openTab(false);$('tabm').onclick=()=>openTab(true);
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>cmd({action:'ptz',dir:b.dataset.p}));
 $('rec').onclick=()=>recorder?stopRec():startRec();
@@ -336,6 +342,40 @@ function zoomer(el,cls){
   zooms.push(()=>{k=1;apply()});
 }
 zoomer($('s'),'zm');zoomer($('hvid'),'');
+let cfg=null;
+const fields=[['on','Bật phát hiện'],['ms','Tốc độ',[[2000,'1 hình / 2 giây'],[1000,'1 hình / giây'],[333,'3 hình / giây']]],
+['person','Người'],['pet','Chó mèo'],['car','Ô tô'],['moto','Xe máy'],['level','Độ nhạy',[[0,'Thấp'],[1,'Vừa'],[2,'Cao']]],
+['from','Từ giờ'],['to','Đến giờ'],['mark','Đánh dấu dòng thời gian'],['notify','Gửi thông báo'],['say','Phát lời nhắc'],['text','Lời nhắc'],
+['cool','Nghỉ giữa hai lần báo',[[30,'30 giây'],[60,'1 phút'],[300,'5 phút'],[600,'10 phút']]],['hot','Tạm nghỉ khi máy nóng'],
+['temp','Nhiệt độ pin giới hạn',[[38,'38°C'],[40,'40°C'],[42,'42°C'],[45,'45°C']]]];
+function showDet(m){
+  cfg=m.cfg;$('dst').textContent=m.status+(m.topic?'. Kênh ntfy: '+m.topic:'');
+  $('det').replaceChildren(...fields.map(([k,label,opts])=>{
+    const l=document.createElement('label');l.style.display='block';
+    const x=document.createElement(opts?'select':'input');
+    if(opts){for(const[v,t]of opts)x.add(new Option(t,v));x.value=cfg[k]}
+    else if(typeof cfg[k]==='boolean'){x.type='checkbox';x.checked=cfg[k]}
+    else{x.type=typeof cfg[k]==='number'?'number':'text';x.value=cfg[k]}
+    x.onchange=()=>cfg[k]=x.type==='checkbox'?x.checked:typeof cfg[k]==='number'?+x.value:x.value;
+    l.append(label+' ',x);return l;
+  }));
+}
+$('dsave').onclick=()=>{if(cfg){cmd({action:'detect',set:cfg});$('dst').textContent='Đã lưu'}};
+function showEv(){
+  const day=$('hday').value,list=(rs.events||[]).map(([t,n])=>({at:new Date(t).toLocaleString('sv').replace(' ','_').replace(/:/g,'-'),n})).filter(e=>e.at.startsWith(day));
+  $('tl').querySelectorAll('u').forEach(u=>u.remove());
+  for(const e of list){
+    const[h,m,s]=e.at.slice(11).split('-').map(Number),u=document.createElement('u');
+    u.style.cssText=`position:absolute;top:0;height:50%;width:3px;background:red;pointer-events:none;left:${(h*3600+m*60+s)/864}%`;
+    $('tl').append(u);
+  }
+  $('ev').replaceChildren(...list.slice(-20).reverse().map(e=>{
+    const b=document.createElement('button');b.textContent=e.n+' '+e.at.slice(11).replace(/-/g,':');
+    b.onclick=()=>{const f=rs.files.filter(f=>f.slice(0,19)<=e.at).sort().pop();if(f){play(f);$('now').textContent='Đoạn có '+e.n.toLowerCase()+' lúc '+e.at.slice(11).replace(/-/g,':')}};
+    return b;
+  }));
+}
+$('hday').addEventListener('change',showEv);
 let ac=null,next=0,mic=null,snds=[];
 function playAudio(data){
   if(!ac||!cam)return;
@@ -389,4 +429,8 @@ function showSnd(){
 }
 $('sndadd').onclick=()=>{snds.push({name:'Lời nhắc',say:'Xin chào',every:60,from:6,to:22,on:true});showSnd()};
 $('sndsave').onclick=()=>{cmd({action:'sounds',save:snds});$('note').textContent='Đã gửi lịch phát tiếng'};
+// chụp lại khung hình camera đang xem
+const snap=document.createElement('button');snap.className='pm';snap.textContent='📸 Chụp ảnh';
+$('s').after(snap);
+snap.onclick=()=>{if(!$('s').naturalWidth)return;const c=document.createElement('canvas');c.width=$('s').naturalWidth;c.height=$('s').naturalHeight;c.getContext('2d').drawImage($('s'),0,0);const a=document.createElement('a');a.href=c.toDataURL('image/jpeg',.95);a.download='camera-'+new Date().toLocaleString('sv').replace(/\D/g,'-')+'.jpg';a.click()};
 </script>

@@ -37,7 +37,17 @@ android {
     }
 }
 
+def model = file('src/main/assets/efficientdet_lite0.tflite')
+tasks.register('getModel') {
+    doLast {
+        if (!model.exists()) new URL('https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite')
+            .withInputStream { i -> model.withOutputStream { it << i } }
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'getModel' }
+
 dependencies {
+    implementation 'com.google.mediapipe:tasks-vision:0.10.14'
     implementation 'dev.rikka.shizuku:api:13.1.5'
     implementation 'dev.rikka.shizuku:provider:13.1.5'
     implementation 'androidx.media3:media3-exoplayer:1.4.1'

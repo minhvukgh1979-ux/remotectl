@@ -113,7 +113,7 @@ object Camera {
             runCatching {
                 source.acquireLatestImage()?.use { image ->
                     val now = System.currentTimeMillis()
-                    if (now - last >= 125) { // tối đa 8 hình/giây
+                    if (now - last >= 80) { // tối đa 12 hình/giây
                         last = now
                         HostServer.sendCamera(jpeg(image))
                     }
@@ -126,7 +126,7 @@ object Camera {
         worker.post { old?.close() }
     }
 
-    private fun jpeg(image: Image): ByteArray {
+    fun jpeg(image: Image): ByteArray {
         val crop = image.cropRect
         val w = crop.width() and 1.inv()
         val h = crop.height() and 1.inv()
@@ -135,11 +135,14 @@ object Camera {
             val plane = image.planes[index]
             val buf = plane.buffer
             var o = start
+            val ps = plane.pixelStride
+            val line = ByteArray((pw - 1) * ps + 1) // đọc cả dòng một lần, nhanh hơn từng điểm
             for (row in 0 until ph) {
-                val base = (row + y) * plane.rowStride + x * plane.pixelStride
-                for (col in 0 until pw) {
-                    out[o] = buf.get(base + col * plane.pixelStride)
-                    o += step
+                buf.position((row + y) * plane.rowStride + x * ps)
+                if (ps == 1 && step == 1) { buf.get(out, o, pw); o += pw }
+                else {
+                    buf.get(line)
+                    for (col in 0 until pw) { out[o] = line[col * ps]; o += step }
                 }
             }
         }
@@ -147,7 +150,7 @@ object Camera {
         copy(2, w / 2, h / 2, crop.left / 2, crop.top / 2, w * h, 2)
         copy(1, w / 2, h / 2, crop.left / 2, crop.top / 2, w * h + 1, 2)
         val stream = ByteArrayOutputStream()
-        YuvImage(out, ImageFormat.NV21, w, h, null).compressToJpeg(Rect(0, 0, w, h), 65, stream)
+        YuvImage(out, ImageFormat.NV21, w, h, null).compressToJpeg(Rect(0, 0, w, h), 80, stream)
         return stream.toByteArray()
     }
 }

@@ -100,12 +100,30 @@ class PlaybackActivity : AppCompatActivity() {
             f.name.substring(14, 16).toInt() * 60 + f.name.substring(17, 19).toInt()
 
         override fun onDraw(canvas: Canvas) {
+            drawBars(canvas)
+            drawMarks(canvas)
+        }
+
+        private fun drawBars(canvas: Canvas) {
             canvas.drawColor(Color.rgb(40, 48, 60))
             day.forEachIndexed { i, f ->
                 val x = sec(f) * width / 86400f
                 val len = Recorder.length(f)
                 paint.color = if (i == player.currentMediaItemIndex) Color.WHITE else Color.rgb(240, 180, 41)
                 canvas.drawRect(x, 0f, x + maxOf(2f, len * width / 86400f - 1), height.toFloat(), paint)
+            }
+        }
+
+        private fun drawMarks(canvas: Canvas) {
+            val date = day.firstOrNull()?.name?.take(10) ?: return
+            val format = SimpleDateFormat("yyyy-MM-dd HHmmss", Locale.US)
+            val red = android.graphics.Paint().apply { color = android.graphics.Color.RED }
+            for ((time, _) in Detector.events(context)) {
+                val at = format.format(java.util.Date(time))
+                if (!at.startsWith(date)) continue
+                val t = at.substring(11)
+                val x = (t.take(2).toInt() * 3600 + t.substring(2, 4).toInt() * 60 + t.takeLast(2).toInt()) * width / 86400f
+                canvas.drawRect(x, 0f, x + 3f, height / 2f, red)
             }
         }
 

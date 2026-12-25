@@ -51,7 +51,7 @@ class CameraActivity : AppCompatActivity() {
         row("▶ Thử mẫu xoay" to { tryPattern() }, "⏹ Dừng thử" to { Patrol.stopTest() })
         row("Kết nối lại" to { play() }, "Gửi log" to { share() })
         row("🔊 Nghe / tắt tiếng" to { player?.let { it.volume = 1f - it.volume } }, "🎤 Thử mic" to { testMic() })
-        row("⏰ Lịch phát tiếng" to { soundList() })
+        row("⏰ Lịch phát tiếng" to { soundList() }, "🧠 Phát hiện" to { detectDialog() })
         Zoom.row(root, video, frame)
         setContentView(root)
     }
@@ -131,6 +131,43 @@ class CameraActivity : AppCompatActivity() {
             }
             edit(-1, org.json.JSONObject().put("name", "Nhạc").put("file", file))
         }.onFailure { Logger.error("SOUND", it) }
+    }
+
+    private fun detectDialog() {
+        val s = Detector.config(this)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 0, 40, 0) }
+        val read = mutableListOf<() -> Unit>()
+        fun note(t: String) = box.addView(TextView(this).apply { text = t })
+        fun check(key: String, label: String) {
+            val v = android.widget.CheckBox(this).apply { text = label; isChecked = s.getBoolean(key) }
+            box.addView(v)
+            read.add { s.put(key, v.isChecked) }
+        }
+        fun pick(key: String, label: String, values: List<Int>, names: List<String>) {
+            note(label)
+            val v = android.widget.Spinner(this)
+            v.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
+            v.setSelection(values.indexOf(s.getInt(key)).coerceAtLeast(0))
+            box.addView(v)
+            read.add { s.put(key, values[v.selectedItemPosition]) }
+        }
+        note(Detector.status + "\nKênh ntfy: " + (Notify.topic(this) ?: "bật thông báo rồi lưu để tạo"))
+        check("on", "Bật phát hiện")
+        pick("ms", "Tốc độ", listOf(2000, 1000, 333), listOf("1 hình / 2 giây", "1 hình / giây", "3 hình / giây"))
+        check("person", "Người"); check("pet", "Chó mèo"); check("car", "Ô tô"); check("moto", "Xe máy")
+        pick("level", "Độ nhạy", listOf(0, 1, 2), listOf("Thấp", "Vừa", "Cao"))
+        pick("from", "Từ giờ", (0..23).toList(), (0..23).map { "$it giờ" })
+        pick("to", "Đến giờ", (1..24).toList(), (1..24).map { "$it giờ" })
+        check("mark", "Đánh dấu dòng thời gian"); check("notify", "Gửi thông báo"); check("say", "Phát lời nhắc")
+        val words = android.widget.EditText(this).apply { setText(s.getString("text")) }
+        box.addView(words)
+        pick("cool", "Nghỉ giữa hai lần báo", listOf(30, 60, 300, 600), listOf("30 giây", "1 phút", "5 phút", "10 phút"))
+        check("hot", "Tạm nghỉ khi máy nóng")
+        pick("temp", "Nhiệt độ pin giới hạn", listOf(38, 40, 42, 45), listOf("38°C", "40°C", "42°C", "45°C"))
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Phát hiện đối tượng")
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Lưu") { _, _ -> read.forEach { it() }; Detector.save(this, s.put("text", words.text.toString())) }
+            .setNegativeButton("Đóng", null).show()
     }
 
     private fun tryPattern() {

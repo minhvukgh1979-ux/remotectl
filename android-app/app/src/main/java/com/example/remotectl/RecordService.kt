@@ -24,6 +24,7 @@ class RecordService : Service() {
         val url = prefs(this).getString("rtsp", "").orEmpty()
         if (on(this) && url.isNotEmpty()) Recorder.start(this, url) else Recorder.stop()
         Sounds.start(this)
+        Detector.start(this)
         return START_STICKY
     }
 

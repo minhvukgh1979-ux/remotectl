@@ -96,6 +96,7 @@ object HostServer {
                 .put("lens", org.json.JSONArray(list.map { Recorder.length(it) }))
                 .put("scen", Scenarios.load(c)).put("templates", Scenarios.templates())
                 .put("keepGb", Recorder.keepGb(c)).put("batch", Recorder.batch(c))
+                .put("events", org.json.JSONArray(Detector.events(c).takeLast(300).map { org.json.JSONArray().put(it.first).put(it.second) }))
                 .put("free", dir.usableSpace).put("total", dir.totalSpace)
         }.toString()
 
@@ -191,6 +192,11 @@ object HostServer {
                                 send(JSONObject().put("type", "note").put("text", s).toString())
                             } }.start()
                         }
+                    }
+                    else if (msg.optString("action") == "detect") app?.let { c ->
+                        msg.optJSONObject("set")?.let { Detector.save(c, it) }
+                        send(JSONObject().put("type", "detect").put("cfg", Detector.config(c))
+                            .put("status", Detector.status).put("topic", Notify.topic(c) ?: "").toString())
                     }
                     else if (msg.optString("action") == "talk") Sounds.talk(msg.optString("d"))
                     else if (msg.optString("action") == "sounds") app?.let { c ->
