@@ -9,6 +9,7 @@ select,input,button{font-size:16px;padding:8px;margin:3px}body{overflow:auto}:fu
 <label>Cỡ xem <select id="size"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select></label></div>
 <p id="st">Chưa kết nối</p><div id="speed"></div><img id="s" draggable="false" alt="">
 <div><button id="rec">⏺ Ghi video</button><button id="full">⛶ Toàn màn hình</button><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></div>
+<div><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button> <span id="note"></span></div>
 <div><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button></div>
 <details style="text-align:left;font-size:13px"><summary>Lịch sử đăng nhập</summary><ul id="log"></ul></details>
 </div>
@@ -21,7 +22,7 @@ $('go').onclick=()=>{
   w.onopen=()=>w.send(JSON.stringify({type:'auth',token:$('pw').value.trim()}));
   w.onmessage=e=>{
     if(typeof e.data==='string'){const m=JSON.parse(e.data);
-      if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{$('st').textContent='Đã kết nối';show(true);quality()}return}
+      if(m.type==='note')$('note').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{$('st').textContent='Đã kết nối';show(true);quality()}return}
     frames++;bytes+=e.data.size;
     const old=url;url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
     $('s').src=url;if(old)URL.revokeObjectURL(old);
@@ -93,5 +94,11 @@ function stopRec(){
   $('rec').textContent='⏺ Ghi video';
 }
 $('rec').onclick=()=>recorder?stopRec():startRec();
+function saveLog(text){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+  a.download='remotectl_log.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+$('upd').onclick=()=>confirm('Cập nhật sẽ ngắt kết nối. Nếu lỗi, phải có người bấm trên máy. Tiếp tục?')&&cmd({action:'update'});
+$('dl').onclick=()=>cmd({action:'getlog'});
 $('send').onclick=()=>{cmd({action:'text',value:$('tx').value});$('tx').value=''};
 </script>

@@ -17,6 +17,7 @@ object HostServer {
     @Volatile private var viewer: NanoWSD.WebSocket? = null
     @Volatile private var lastFrame: ByteArray? = null
     private var server: NanoWSD? = null
+    private var app: Context? = null
     private var prefs: android.content.SharedPreferences? = null
 
     private fun history() = org.json.JSONArray(prefs?.getString("log", "[]") ?: "[]")
@@ -30,6 +31,7 @@ object HostServer {
         )
         for (i in 0 until minOf(old.length(), 99)) list.put(old.get(i))
         prefs?.edit()?.putString("log", list.toString())?.apply()
+        Logger.add("LOGIN", "${if (ok) "vào được" else "bị từ chối"} từ $ip $device")
     }
     private var fails = 0
     @Volatile var password = ""
@@ -38,6 +40,8 @@ object HostServer {
     fun start(context: Context, token: String) {
         stop()
         password = token
+        app = context.applicationContext
+        Logger.add("SERVER", "bật server")
         prefs = context.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
         val page = context.assets.open("index.html").bufferedReader().use { it.readText() }
         server = object : NanoWSD(PORT) {
@@ -102,7 +106,15 @@ object HostServer {
                 if (viewer === this) {
                     if (msg.optString("action") == "quality") width = msg.optInt("w", 720).coerceIn(360, 1080)
                     else if (msg.optString("action") == "ping") send(JSONObject().put("type", "pong").put("t", msg.optLong("t")).toString())
-                    else onCommand?.invoke(msg)
+                    else if (msg.optString("action") == "update") {
+                        app?.let { c -> Updater.install(c) { s -> runCatching {
+                            send(JSONObject().put("type", "note").put("text", s).toString()) } } }
+                    } else if (msg.optString("action") == "getlog") {
+                        send(JSONObject().put("type", "logfile").put("text", Logger.dump()).toString())
+                    } else {
+                        Logger.add("CMD", msg.optString("action") + if (onCommand == null) " (Trợ năng chưa bật)" else "")
+                        onCommand?.invoke(msg)
+                    }
                 } else if (ok && msg.optString("type") == "auth" && checkToken(msg.optString("token"), password)) {
                     viewer = this
                     record(true, ip, device)
@@ -113,7 +125,7 @@ object HostServer {
                     record(false, ip, device)
                     close(CloseCode.PolicyViolation, "auth", false)
                 }
-            } catch (e: Exception) { /* bỏ qua gói lỗi */ }
+            } catch (e: Exception) { Logger.add("SERVER", "gói lỗi: $e") }
         }
         override fun onClose(code: CloseCode?, reason: String?, remote: Boolean) {
             if (viewer === this) viewer = null

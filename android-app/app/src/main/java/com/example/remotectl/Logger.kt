@@ -1,0 +1,50 @@
+package com.example.remotectl
+
+import android.content.Context
+import android.os.Build
+import android.util.Log
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Nhật ký ghi ra file. Không ghi mật khẩu và không ghi nội dung gõ. */
+object Logger {
+    private var file: File? = null
+    private var hooked = false
+
+    @Synchronized fun init(context: Context) {
+        if (file == null) file = File(context.applicationContext.filesDir, "remotectl.log")
+        if (hooked) return
+        hooked = true
+        val old = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            add("CRASH", Log.getStackTraceString(e))
+            old?.uncaughtException(t, e)
+        }
+        add("APP", "bản ${BuildConfig.VERSION_CODE}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")
+    }
+
+    @Synchronized fun add(tag: String, msg: String) {
+        val f = file ?: return
+        runCatching {
+            if (f.length() > 1_000_000) {
+                val prev = File(f.path + ".1")
+                prev.delete()
+                f.renameTo(prev)
+            }
+            val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+            f.appendText("$time [$tag] $msg\n")
+        }
+    }
+
+    @Synchronized fun dump(): String {
+        val f = file ?: return ""
+        val prev = File(f.path + ".1")
+        val saved = (if (prev.exists()) prev.readText() else "") + (if (f.exists()) f.readText() else "")
+        val system = runCatching {
+            Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "500")).inputStream.bufferedReader().readText()
+        }.getOrDefault("")
+        return saved + "\n===== LOGCAT =====\n" + system
+    }
+}

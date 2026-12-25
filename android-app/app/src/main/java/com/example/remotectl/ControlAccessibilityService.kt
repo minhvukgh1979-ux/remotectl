@@ -18,14 +18,38 @@ import org.json.JSONObject
  * never needs to know the phone's actual resolution.
  */
 class ControlAccessibilityService : AccessibilityService() {
+    companion object {
+        @Volatile var instance: ControlAccessibilityService? = null
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         val main = android.os.Handler(mainLooper)
-        HostServer.onCommand = { cmd -> main.post { runCatching { handleCommand(cmd) } } }
+        instance = this
+        Logger.init(this)
+        Logger.add("ACCESS", "Trợ năng đã kết nối")
+        HostServer.onCommand = { cmd -> main.post {
+            runCatching { handleCommand(cmd) }.onFailure { Logger.add("ACCESS", "lệnh lỗi: $it") }
+        } }
+        if (Auto.shouldResume(this)) main.postDelayed({
+            Logger.add("AUTO", "mở lại app sau cập nhật")
+            startActivity(android.content.Intent(this, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("auto", true))
+        }, 3000)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* not needed for control */ }
+    override fun onDestroy() {
+        Logger.add("ACCESS", "Trợ năng đã tắt")
+        instance = null
+        super.onDestroy()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!Auto.armed(this)) return
+        val root = rootInActiveWindow ?: return
+        runCatching { Auto.handle(this, root) }.onFailure { Logger.add("AUTO", "lỗi: $it") }
+    }
     override fun onInterrupt() { }
 
     private fun screenSize(): Pair<Int, Int> {

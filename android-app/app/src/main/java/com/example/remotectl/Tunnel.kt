@@ -10,7 +10,7 @@ object Tunnel {
     @Volatile var onStatus: ((String) -> Unit)? = null
     private var process: Process? = null
 
-    private fun update(s: String) { status = s; onStatus?.invoke(s) }
+    private fun update(s: String) { status = s; Logger.add("TUNNEL", s); onStatus?.invoke(s) }
 
     fun start(context: Context) {
         stop()
@@ -30,7 +30,8 @@ object Tunnel {
             runCatching {
                 p.inputStream.bufferedReader().forEachLine { line ->
                     last = line
-                    url.find(line)?.let { if (process === p) update(it.value) }
+                    Logger.add("CF", line)
+                    url.find(line)?.let { if (process === p) { update(it.value); Notify.send(context, it.value) } }
                 }
             }
             if (process === p) update("Đường hầm đã dừng: $last")

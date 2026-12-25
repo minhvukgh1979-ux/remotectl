@@ -1,3 +1,7 @@
+- Cập nhật app từ trang web, tự bấm cài và tự bật lại server (thử nghiệm)
+- Gửi link mới qua ntfy (tự bật trong app)
+- Ghi nhật ký, tải về từ trang web
+
 - Chọn độ phân giải và cỡ xem trên trang web.
 - Thêm nút toàn màn hình.
 - Hiện độ trễ và tốc độ trên trang web.

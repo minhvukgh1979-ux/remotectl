@@ -50,12 +50,25 @@ class MainActivity : AppCompatActivity() {
         .filter { it is java.net.Inet4Address && !it.isLoopbackAddress }
         .joinToString("\n") { "http://${it.hostAddress}:${HostServer.PORT}" }
 
+    private fun resumeServer() {
+        Logger.add("AUTO", "xin quyền quay màn hình")
+        val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        captureLauncher.launch(mgr.createScreenCaptureIntent())
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("auto", false)) resumeServer()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         title = "RemoteCtl ${BuildConfig.VERSION_NAME}"
-        Updater.check(this)
+        Logger.init(this)
         prefs = getSharedPreferences("remotectl", MODE_PRIVATE)
+        val auto = intent.getBooleanExtra("auto", false)
+        if (!auto) Updater.check(this)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         }
@@ -87,6 +100,16 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Hủy", null)
                 .show()
         }
+        findViewById<Button>(R.id.btnNtfy).setOnClickListener {
+            val t = Notify.enable(this)
+            if (Tunnel.status.startsWith("https://")) Notify.send(this, Tunnel.status)
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Nhận link mới")
+                .setMessage("Trên máy của bạn, mở và lưu trang này:\n\nhttps://ntfy.sh/$t\n\nAi biết địa chỉ này sẽ thấy link (vẫn cần mật khẩu), nên đừng chia sẻ.")
+                .setPositiveButton("OK", null)
+                .show()
+        }
+        if (auto) resumeServer()
         findViewById<Button>(R.id.btnStop).setOnClickListener {
             stopService(Intent(this, CaptureService::class.java))
             findViewById<TextView>(R.id.textStatus).text = "Đã dừng"

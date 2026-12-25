@@ -70,6 +70,8 @@ class CaptureService : Service() {
             override fun onStop() { stopSelf() }
         }, android.os.Handler(mainLooper))
         startCapture()
+        Logger.add("CAPTURE", "bắt đầu quay màn hình")
+        Auto.disarm(this)
 
         return START_NOT_STICKY
     }
@@ -113,7 +115,7 @@ class CaptureService : Service() {
                         HostServer.sendFrame(bitmapToJpeg(scaled))
                     }
                 } catch (e: Exception) {
-                    // Keep the capture loop alive even if a single frame fails
+                    Logger.add("CAPTURE", "khung hình lỗi: $e")
                 }
                 Thread.sleep(frameIntervalMs)
             }
@@ -143,6 +145,7 @@ class CaptureService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         running = false
+        Logger.add("CAPTURE", "dừng")
         virtualDisplay?.release()
         mediaProjection?.stop()
         Tunnel.stop()
