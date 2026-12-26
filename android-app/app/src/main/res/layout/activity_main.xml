@@ -32,7 +32,9 @@
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <TextView android:id="@+id/textStatus" android:text="Server chưa chạy" android:textSize="16sp" android:textIsSelectable="true"
             android:paddingTop="8dp" android:paddingBottom="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <Button android:id="@+id/btnOpenAccessibility" android:text="1. Bật Trợ năng (1 lần)" android:textAllCaps="false"
+        <Button android:id="@+id/btnNotif" android:text="Báo tin nhắn tới (1 lần)"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <Button android:id="@+id/btnOpenAccessibility" android:text="1. Bật Trợ năng (1 lần)" android:textAllCaps="false"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <Button android:id="@+id/btnGrantCapture" android:text="2. Bắt đầu server" android:textAllCaps="false"
             android:layout_width="match_parent" android:layout_height="wrap_content" />

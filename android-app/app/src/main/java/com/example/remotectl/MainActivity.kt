@@ -150,6 +150,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnOpenAccessibility).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+        findViewById<Button>(R.id.btnNotif).setOnClickListener {
+            startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        }
         findViewById<Button>(R.id.btnPanel).setOnClickListener { Panel.grant(this) }
         findViewById<Button>(R.id.btnPassword).setOnClickListener {
             val input = android.widget.EditText(this)

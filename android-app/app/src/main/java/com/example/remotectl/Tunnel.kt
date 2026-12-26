@@ -31,7 +31,7 @@ object Tunnel {
                 p.inputStream.bufferedReader().forEachLine { line ->
                     last = line
                     Logger.add("CF", line)
-                    url.find(line)?.let { if (process === p) { update(it.value); Notify.send(context, it.value); Messenger.sendLink(context.applicationContext, it.value) } }
+                    url.find(line)?.let { if (process === p) { update(it.value); Notify.send(context, it.value) } }
                 }
             }
             if (process === p) update("Đường hầm đã dừng: $last")

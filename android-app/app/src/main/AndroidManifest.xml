@@ -70,6 +70,10 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <service android:name=".Notifications" android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
         <service android:name=".RecordService" android:exported="false" android:foregroundServiceType="dataSync" />
         <receiver android:name=".RecordBoot" android:exported="false">
             <intent-filter>

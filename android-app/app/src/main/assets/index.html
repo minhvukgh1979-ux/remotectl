@@ -55,7 +55,7 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <section><h3>Màn hình</h3><label>Độ sáng <input id="bri" type="range" min="1" max="255"></label><br><label>Tự tắt sau <select id="off"><option value="30000">30 giây</option><option value="60000">1 phút</option><option value="300000">5 phút</option><option value="1800000">30 phút</option><option value="0">Không bao giờ</option></select></label><button id="wake">🔓 Đánh thức và vuốt mở</button></section>
 <section><h3>Vị trí</h3><button id="loc">📍 Xem vị trí trên bản đồ</button><p id="locinfo"></p><iframe id="map" title="Bản đồ" hidden style="width:100%;height:300px;border:0"></iframe></section>
 <section><h3>Chữ và bộ nhớ tạm</h3><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button><label><input id="live" type="checkbox"> Gõ trực tiếp</label><br><textarea id="clip" rows="3" style="width:90%" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea><br><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></section>
-<section><h3>Messenger</h3><select id="mwho" aria-label="Người nhận"></select><button id="mdel">🗑 Xóa người này</button><br><button id="mauto">⭐ Tự gửi link và mật khẩu cho người này</button><button id="mautooff">Tắt tự gửi</button><p id="mautost"></p><textarea id="mtext" rows="3" style="width:90%" placeholder="Nội dung tin nhắn"></textarea><br><button id="msend">📨 Gửi</button><p id="mstat" role="status"></p>
+<section><h3>Messenger</h3><select id="mwho" aria-label="Người nhận"></select><button id="mdel">🗑 Xóa người này</button><br><label><input type="checkbox" id="mreply"> 📨 Người này nhắn tin tới thì tự trả lời link+mật khẩu</label><p id="mreplyst"></p><textarea id="mtext" rows="3" style="width:90%" placeholder="Nội dung tin nhắn"></textarea><br><button id="msend">📨 Gửi</button><p id="mstat" role="status"></p>
 <details><summary>+ Thêm người nhận</summary><input id="mname" placeholder="Tên đúng như trong Messenger"><input id="muser" placeholder="Username (phần sau m.me/)"><button id="madd">Lưu</button></details></section>
 <section><h3>Quản lý máy</h3><button id="dev">📊 Thông tin và ứng dụng</button><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button>
 <div id="devbox" hidden style="text-align:left"><pre id="devinfo" style="white-space:pre-wrap;font-size:12px"></pre><div id="devapps"></div></div>
@@ -67,12 +67,17 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 const $=id=>document.getElementById(id);let ws,start,url;
 const cmd=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
 let people=[];
-function showMsg(m){if(m.status)$('mstat').textContent=m.status;if(m.auto!=null)$('mautost').textContent=m.auto?'Đang tự gửi link cho: '+m.auto:'Chưa bật tự gửi link';if(m.people){people=m.people;const k=$('mwho').value;$('mwho').replaceChildren(...people.map(p=>new Option(p.name,p.user)));if(people.some(p=>p.user===k))$('mwho').value=k}}
+function showMsg(m){if(m.status)$('mstat').textContent=m.status;if(m.reply!=null){$('mreply').checked=m.reply;$('mreplyst').textContent=m.reply&&m.auto?'Đang bật cho: '+m.auto:''}if(m.people){people=m.people;const k=$('mwho').value;$('mwho').replaceChildren(...people.map(p=>new Option(p.name,p.user)));if(people.some(p=>p.user===k))$('mwho').value=k}}
 const savePeople=()=>cmd({action:'msg',save:people});
 $('madd').onclick=()=>{const name=$('mname').value.trim(),user=$('muser').value.trim().replace(/^.*m\.me\//,'');if(!name||!/^[A-Za-z0-9.]+$/.test(user)){$('mstat').textContent='Nhập tên và username (chữ, số, dấu chấm)';return}people=people.filter(p=>p.user!==user).concat({name,user});savePeople();$('mname').value=$('muser').value=''};
 $('mdel').onclick=()=>{const p=people[$('mwho').selectedIndex];if(p&&confirm('Xóa '+p.name+'?')){people=people.filter(x=>x!==p);savePeople()}};
-$('mauto').onclick=()=>{const p=people[$('mwho').selectedIndex];if(!p){$('mstat').textContent='Chọn người nhận trước';return}if(confirm('Mật khẩu sẽ nằm trong đoạn chat với '+p.name+'. Ai đọc được có thể điều khiển máy. Bật?'))cmd({action:'msg',auto:{name:p.name,user:p.user}})};
-$('mautooff').onclick=()=>cmd({action:'msg',auto:{}});
+$('mreply').onchange=()=>{
+  const on=$('mreply').checked,p=people[$('mwho').selectedIndex];
+  if(on){if(!p){$('mstat').textContent='Chọn người nhận trước';$('mreply').checked=false;return}
+    if(!confirm('Mật khẩu sẽ nằm trong đoạn chat với '+p.name+' mỗi khi họ nhắn tin tới. Ai đọc được đoạn chat có thể điều khiển máy. Bật?')){$('mreply').checked=false;return}
+    cmd({action:'msg',auto:{name:p.name,user:p.user},reply:true});
+  } else cmd({action:'msg',reply:false});
+};
 $('msend').onclick=()=>{const p=people[$('mwho').selectedIndex],text=$('mtext').value.trim();if(!p||!text){$('mstat').textContent='Chọn người nhận và gõ nội dung';return}$('mstat').textContent='Đang gửi...';cmd({action:'msg',name:p.name,user:p.user,text})};
 $('go').onclick=()=>{
   if(ws)ws.close();
@@ -887,5 +892,26 @@ setInterval(()=>{
   info.textContent=!s?'Giờ này không có khung nào: không ghi':
     'Đang áp dụng: '+s.name+(s.rec?' · lưu mỗi đoạn '+s.min+' phút':' · không ghi')+(rs.on===false?' · đầu ghi đang DỪNG':'');
 },1000);
+})();
+</script>
+<script>
+// hiện tin nhắn Messenger/Zalo/... vừa tới, chọn app nào muốn đẩy thông báo ra ntfy
+(()=>{
+const app=document.getElementById('app'),box=document.createElement('section');
+box.innerHTML='<h3>💬 Tin nhắn tới</h3><p id="nfst"></p><div id="napps" class="row"></div><div id="nflist"></div><button id="nfclear">🗑 Xóa lịch sử</button>';
+app.querySelector('.pc').prepend(box);
+const $=id=>document.getElementById(id);let apps={},on={};
+window.showNotifs=m=>{
+  apps=m.choices;on=m.apps;
+  $('nfst').textContent=m.bound?'':'⚠ Chưa cấp quyền đọc thông báo: mở app, bấm "Báo tin nhắn tới", tìm RemoteCtl và bật';
+  $('napps').replaceChildren(...Object.entries(apps).map(([pkg,name])=>{
+    const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.checked=!!on[pkg];
+    c.onchange=()=>{on[pkg]=c.checked;cmd({action:'notifs',save:on})};l.append(c,' Báo '+name);return l}));
+  $('nflist').replaceChildren(...m.list.map(n=>{const d=document.createElement('p');
+    d.textContent=`[${n.app}] ${n.from}: ${n.text} · ${new Date(n.t).toLocaleTimeString('vi-VN')}`;return d}));
+};
+$('nfclear').onclick=()=>cmd({action:'notifs',clear:true});
+setInterval(()=>{if(!document.hidden)cmd({action:'notifs'})},4000);
+cmd({action:'notifs'});
 })();
 </script>

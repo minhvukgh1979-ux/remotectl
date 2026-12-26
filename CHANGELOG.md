@@ -1,3 +1,6 @@
+- Bỏ tự gửi link khi có địa chỉ mới; giữ lại tự trả lời khi người chỉ định nhắn tới.
+- Người được chỉ định nhắn tin tới thì tự gửi lại link và mật khẩu hiện tại.
+- Báo tin nhắn Messenger (và Zalo, WhatsApp...) vừa tới, chọn app nào cần báo qua ntfy.
 - Xóa hết vị trí thì dòng trạng thái không còn ghi tên vị trí cũ.
 - Nhật ký vị trí (SO HÌNH, NẤC...) gộp vào "Tải log" trên web để dễ kiểm tra.
 - Tới vị trí đã lưu: đếm nấc rồi so hình để chỉnh đúng.

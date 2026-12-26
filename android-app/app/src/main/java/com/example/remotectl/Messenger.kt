@@ -24,7 +24,8 @@ object Messenger {
         msg.optJSONArray("save")?.let { prefs(c).edit().putString("msg_people", it.toString()).apply() }
         fun out(o: JSONObject) { Thread { runCatching { reply(o.toString()) } }.start() }
         msg.optJSONObject("auto")?.let { prefs(c).edit().putString("msg_auto", it.toString()).apply() }
-        out(JSONObject().put("type", "msg").put("people", people(c)).put("auto", target(c).optString("name")))
+        if (msg.has("reply")) prefs(c).edit().putBoolean("msg_reply", msg.optBoolean("reply")).apply()
+        out(JSONObject().put("type", "msg").put("people", people(c)).put("auto", target(c).optString("name")).put("reply", replyOn(c)))
         val text = msg.optString("text").trim()
         if (text.isEmpty()) return
         send(msg.optString("name").trim(), msg.optString("user").trim(), text) { s ->
@@ -34,20 +35,21 @@ object Messenger {
     }
 
     private fun target(c: Context) = JSONObject(prefs(c).getString("msg_auto", "{}")!!)
+    private fun replyOn(c: Context) = prefs(c).getBoolean("msg_reply", false)
 
-    /** Gửi link mới và mật khẩu cho người đã chọn; lỗi thì thử lại sau 30 giây. */
-    fun sendLink(c: Context, link: String, tries: Int = 0) {
-        main.postDelayed({
-            // bỏ qua nếu đã có link khác hoặc đã tắt tự gửi
-            val who = target(c)
-            if (Tunnel.status != link || who.optString("user").isEmpty()) return@postDelayed
-            val text = "RemoteCtl\nLink: $link\nMật khẩu: ${prefs(c).getString("auto_token", "")}"
-            send(who.optString("name"), who.optString("user"), text) { s ->
-                Logger.add("MSG", s)
-                if (!s.startsWith("Đã bấm Gửi") && tries < 5) sendLink(c, link, tries + 1)
-            }
-        }, if (tries == 0) 5_000L else 30_000L)
+    /** Người đã chỉ định nhắn tin tới (app bất kỳ trong 5 app đang theo dõi) thì gửi lại link+mật khẩu. */
+    fun onInbound(c: Context, from: String) {
+        val who = target(c)
+        val name = who.optString("name")
+        if (!replyOn(c) || name.isEmpty() || !from.contains(name, ignoreCase = true)) return
+        if (!Tunnel.status.startsWith("https://")) return
+        val text = "RemoteCtl\nLink: ${Tunnel.status}\nMật khẩu: ${prefs(c).getString("auto_token", "")}"
+        send(name, who.optString("user"), text) { s ->
+            Logger.add("MSG", "trả lời $name: $s")
+            if (s.startsWith("Đã bấm Gửi")) Notify.send(c, "Đã gửi link cho $name vì họ vừa nhắn tin tới")
+        }
     }
+
 
     private fun send(name: String, user: String, text: String, done: (String) -> Unit) {
         val s = ControlAccessibilityService.instance ?: return done("Chưa bật Trợ năng cho RemoteCtl")

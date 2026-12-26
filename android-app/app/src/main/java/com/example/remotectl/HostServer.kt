@@ -203,6 +203,7 @@ object HostServer {
                         send(JSONObject().put("type", "detect").put("cfg", Detector.config(c))
                             .put("status", Detector.status).put("topic", Notify.topic(c) ?: "").toString())
                     }
+                    else if (msg.optString("action") == "notifs") app?.let { send(Notifications.action(it, msg).toString()) }
                     else if (msg.optString("action") == "flow") app?.let { send(Flow.action(it, msg).toString()) }
                     else if (msg.optString("action") == "talk") Sounds.talk(msg.optString("d"))
                     else if (msg.optString("action") == "camtalk") {
