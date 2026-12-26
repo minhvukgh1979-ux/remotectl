@@ -1,3 +1,5 @@
+- Sửa đi sai vị trí: app chỉ đếm tối đa 6 nấc dọc trong khi camera xoay được hơn. Cần Về gốc và lưu lại các vị trí.
+- So hình: chờ lâu hơn và thử thêm vài lần để tránh dùng nhầm hình camera còn cũ (luồng RTSP trễ).
 - Bỏ tự gửi link khi có địa chỉ mới; giữ lại tự trả lời khi người chỉ định nhắn tới.
 - Người được chỉ định nhắn tin tới thì tự gửi lại link và mật khẩu hiện tại.
 - Báo tin nhắn Messenger (và Zalo, WhatsApp...) vừa tới, chọn app nào cần báo qua ntfy.

@@ -9,8 +9,8 @@ import org.json.JSONObject
 /** Vị trí đặt tên và đi tuần. Camera không báo góc xoay nên app tự đếm nấc tính từ góc trên trái. */
 object Spots {
     private val main = Handler(Looper.getMainLooper())
-    private var w = 16
-    private var h = 6
+    private var w = 32
+    private var h = 14
     private var x = 0
     private var y = 0
     private var known = false
@@ -50,7 +50,7 @@ object Spots {
         spots = JSONArray(p.getString("spots", "[]"))
         gap = p.getInt("gapMs", 200)
         Ptz.stepMs = p.getInt("stepMs", 400).toLong()
-        w = p.getInt("spotW", 16); h = p.getInt("spotH", 6); wait = p.getInt("spotWait", 20)
+        w = maxOf(32, p.getInt("spotW", 32)); h = maxOf(14, p.getInt("spotH", 14)); wait = p.getInt("spotWait", 20)
     }
 
     private fun save(c: Context) = prefs(c).edit().putString("spots", spots.toString())
@@ -183,24 +183,34 @@ object Spots {
     private var flipX = 1
     private var flipY = 1
 
-    private fun resetAlign() { nudges = 0; waitFrom = 0; previous = null; lastAxis = "" }
+    private fun resetAlign() { nudges = 0; misses = 0; waitFrom = 0; previous = null; lastAxis = "" }
 
     /** Đếm nấc đã tới gần đúng; so với ảnh mẫu và nhích thêm. Trả true khi xong. */
+    private var misses = 0
+
     private fun align(t: JSONObject): Boolean {
         val saved = app?.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
             ?.getString("spotImg:" + t.optString("name"), null) ?: return true
         val now = System.currentTimeMillis()
         if (waitFrom == 0L) waitFrom = now
-        // chờ hình chụp sau khi camera đứng yên (luồng RTSP trễ hơn một giây)
-        val picture = Match.thumb(maxOf(doneAt, waitFrom) + 1500)
+        // luồng RTSP có thể trễ vài giây so với lúc camera thật đã đứng yên: chờ lâu hơn ở lần đầu,
+        // sau mỗi lần so sai thì chờ thêm rồi thử lại, để không dùng nhầm hình còn cũ
+        val margin = 2000L + misses * 1500L
+        val picture = Match.thumb(maxOf(doneAt, waitFrom) + margin)
         if (picture == null) {
-            if (now - waitFrom < 8000) return false
+            if (now - waitFrom < 9000) return false
             log("SO HÌNH: không có hình camera, giữ theo số nấc (mở tab Camera hoặc bật phát hiện)")
             return true
         }
         val r = Match.compare(picture, Match.decode(saved))
-        log("SO HÌNH: lệch ngang ${r.dx}, dọc ${r.dy}, sai số ${r.error.toInt()}, lần $nudges")
-        if (r.error > 24) { msg = "Hình không khớp mẫu, giữ theo số nấc"; return true }
+        log("SO HÌNH: lệch ngang ${r.dx}, dọc ${r.dy}, sai số ${r.error.toInt()}, lần $nudges, thử $misses")
+        if (r.error > 24) {
+            // có thể hình vừa lấy còn cũ (camera thật đã tới nhưng luồng video chưa kịp); thử thêm vài lần
+            // trước khi bỏ cuộc, mỗi lần chờ thêm để chắc hình đã mới
+            if (++misses <= 3) { waitFrom = now; return false }
+            msg = "Hình không khớp mẫu, giữ theo số nấc"; return true
+        }
+        misses = 0
         // nhích xong mà lệch nhiều hơn nghĩa là chiều bị ngược
         previous?.let {
             if (lastAxis == "x" && Math.abs(r.dx) > Math.abs(it.dx) + 2) flipX = -flipX

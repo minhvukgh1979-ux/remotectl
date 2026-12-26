@@ -24,8 +24,9 @@ class Notifications : NotificationListenerService() {
                 val safe = (from.take(60) + "\u0001" + text.take(200)).replace("\n", " ")
                 f.appendText("${System.currentTimeMillis()},$app,$safe\n")
             }
-            Logger.add("NOTIF", "$app: $from")
-            if (enabled(c, app)) Notify.send(c, "$app · $from: ${text.take(100)}")
+            val label = APPS[app] ?: app
+            Logger.add("NOTIF", "$label: $from")
+            if (enabled(c, app)) Notify.send(c, "$label · $from: ${text.take(100)}")
             Messenger.onInbound(c, from)
         }
 
@@ -50,8 +51,8 @@ class Notifications : NotificationListenerService() {
         fun action(c: Context, m: JSONObject): JSONObject {
             m.optJSONObject("save")?.let { on -> prefs(c).edit().putString("notifApps", on.toString()).apply() }
             if (m.optBoolean("clear")) runCatching { File2(c)?.delete() }
-            val bound = android.service.notification.NotificationListenerService
-                .isNotificationListenerServiceEnabled(c, Notifications::class.java)
+            val bound = android.provider.Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners")
+                .orEmpty().contains(c.packageName + "/")
             return JSONObject().put("type", "notifs").put("list", list(c)).put("apps", apps(c))
                 .put("choices", JSONObject(APPS)).put("bound", bound)
         }
@@ -69,6 +70,6 @@ class Notifications : NotificationListenerService() {
         if (title.isEmpty() && body.isEmpty()) return
         // bỏ các thông báo không phải tin nhắn (ví dụ "đang đồng bộ")
         if (sbn.notification.category != Notification.CATEGORY_MESSAGE && lines == null) return
-        add(applicationContext, APPS[pkg]!!, title, body)
+        add(applicationContext, pkg, title, body)
     }
 }
