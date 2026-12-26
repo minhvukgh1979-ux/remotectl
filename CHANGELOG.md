@@ -1,3 +1,4 @@
+- Tới vị trí đã lưu: đếm nấc rồi so hình để chỉnh đúng.
 - Sửa lỗi Về gốc và đi vị trí bị dừng khi camera không trả lời lệnh Stop.
 - Xóa video thì danh sách chuyển động và vạch đỏ cũng mất theo.
 - Sửa vị trí mục Kịch bản; hiện khung giờ ghi đang áp dụng và số phút mỗi đoạn.

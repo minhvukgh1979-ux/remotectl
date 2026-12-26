@@ -185,7 +185,7 @@ object Detector {
                 runCatching {
                     source.acquireLatestImage()?.use { image ->
                         alive = SystemClock.elapsedRealtime()
-                        if (alive - last >= gap(s)) analyse(Camera.jpeg(image))
+                        if (alive - last >= gap(s)) analyse(Camera.jpeg(image).also { Match.frame(it) })
                     }
                 }.onFailure { Logger.error("DETECT", it) }
             }, worker)

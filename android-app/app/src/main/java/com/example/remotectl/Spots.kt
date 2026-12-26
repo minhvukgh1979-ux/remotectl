@@ -64,6 +64,7 @@ object Spots {
 
     /** Dùng chung cho app và web: op = get, home, add, del, go, tour, range, stop. */
     @Synchronized fun action(c: Context, address: String, m: JSONObject): JSONObject {
+        app = c.applicationContext
         load(c)
         url = address
         val i = m.optInt("i", -1)
@@ -99,7 +100,12 @@ object Spots {
                 val name = m.optString("name").trim().take(20)
                 if (!known || homing > 0) msg = "Bấm Về gốc và chờ xong rồi mới lưu"
                 else if (name.isNotEmpty() && spots.length() < 10) {
-                    spots.put(JSONObject().put("name", name).put("x", x).put("y", y)); save(c); msg = "Đã lưu $name"
+                    spots.put(JSONObject().put("name", name).put("x", x).put("y", y)); save(c)
+                    val picture = Match.thumb(System.currentTimeMillis() - 3000)
+                    val edit = c.getSharedPreferences("remotectl", Context.MODE_PRIVATE).edit()
+                    if (picture == null) edit.remove("spotImg:$name") else edit.putString("spotImg:$name", Match.encode(picture))
+                    edit.apply()
+                    msg = if (picture == null) "Đã lưu $name (chưa có ảnh mẫu: mở tab Camera rồi lưu lại)" else "Đã lưu $name kèm ảnh mẫu"
                 }
             }
             "del" -> if (i in 0 until spots.length()) { stop(); spots.remove(i); save(c) }
@@ -159,9 +165,54 @@ object Spots {
     }
 
     @Synchronized fun stop() {
+        resetAlign()
         if (tour || target != null || homing > 0) msg = "Đã dừng"
         tour = false; target = null; homing = 0; busy = false
         main.removeCallbacks(tick)
+    }
+
+    private var app: Context? = null
+    private var nudges = 0
+    private var waitFrom = 0L
+    private var previous: Match.Result? = null
+    private var lastAxis = ""
+    private var flipX = 1
+    private var flipY = 1
+
+    private fun resetAlign() { nudges = 0; waitFrom = 0; previous = null; lastAxis = "" }
+
+    /** Đếm nấc đã tới gần đúng; so với ảnh mẫu và nhích thêm. Trả true khi xong. */
+    private fun align(t: JSONObject): Boolean {
+        val saved = app?.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
+            ?.getString("spotImg:" + t.optString("name"), null) ?: return true
+        val now = System.currentTimeMillis()
+        if (waitFrom == 0L) waitFrom = now
+        // chờ hình chụp sau khi camera đứng yên (luồng RTSP trễ hơn một giây)
+        val picture = Match.thumb(maxOf(doneAt, waitFrom) + 1500)
+        if (picture == null) {
+            if (now - waitFrom < 8000) return false
+            log("SO HÌNH: không có hình camera, giữ theo số nấc (mở tab Camera hoặc bật phát hiện)")
+            return true
+        }
+        val r = Match.compare(picture, Match.decode(saved))
+        log("SO HÌNH: lệch ngang ${r.dx}, dọc ${r.dy}, sai số ${r.error.toInt()}, lần $nudges")
+        if (r.error > 24) { msg = "Hình không khớp mẫu, giữ theo số nấc"; return true }
+        // nhích xong mà lệch nhiều hơn nghĩa là chiều bị ngược
+        previous?.let {
+            if (lastAxis == "x" && Math.abs(r.dx) > Math.abs(it.dx) + 2) flipX = -flipX
+            if (lastAxis == "y" && Math.abs(r.dy) > Math.abs(it.dy) + 2) flipY = -flipY
+        }
+        val dir = when {
+            Math.abs(r.dx) > 6 -> if (r.dx * flipX > 0) "left" else "right"
+            Math.abs(r.dy) > 5 -> if (r.dy * flipY > 0) "up" else "down"
+            else -> return true
+        }
+        if (++nudges > 8) return true
+        previous = r
+        lastAxis = if (dir == "left" || dir == "right") "x" else "y"
+        waitFrom = 0
+        step(dir)
+        return false
     }
 
     private fun run() { main.removeCallbacks(tick); main.post(tick) }
@@ -200,7 +251,9 @@ object Spots {
                     val ty = minOf(h, t.getInt("y"))
                     if (x != tx) step(if (tx > x) "right" else "left")
                     else if (y != ty) step(if (ty > y) "down" else "up")
-                    else {
+                    else if (align(t)) {
+                        x = tx; y = ty // đã khớp hình: chỗ này là mốc đúng
+                        resetAlign()
                         msg = "Đang xem " + t.getString("name")
                         target = null
                         until = System.currentTimeMillis() + t.optInt("sec", wait) * 1000L

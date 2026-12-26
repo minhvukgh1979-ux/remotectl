@@ -118,6 +118,7 @@ object Camera {
                         last = now
                         val picture = jpeg(image)
                         Detector.feed(picture)
+                        Match.frame(picture)
                         HostServer.sendCamera(picture)
                     }
                 }
