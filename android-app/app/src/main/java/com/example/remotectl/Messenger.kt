@@ -25,13 +25,32 @@ object Messenger {
         fun out(o: JSONObject) { Thread { runCatching { reply(o.toString()) } }.start() }
         msg.optJSONObject("auto")?.let { prefs(c).edit().putString("msg_auto", it.toString()).apply() }
         if (msg.has("reply")) prefs(c).edit().putBoolean("msg_reply", msg.optBoolean("reply")).apply()
-        out(JSONObject().put("type", "msg").put("people", people(c)).put("auto", target(c).optString("name")).put("reply", replyOn(c)))
+        msg.optJSONObject("self")?.let { prefs(c).edit().putString("msg_self", it.toString()).apply() }
+        out(JSONObject().put("type", "msg").put("self", self(c).optString("name")).put("people", people(c)).put("auto", target(c).optString("name")).put("reply", replyOn(c)))
         val text = msg.optString("text").trim()
         if (text.isEmpty()) return
         send(msg.optString("name").trim(), msg.optString("user").trim(), text) { s ->
             Logger.add("MSG", s)
             out(JSONObject().put("type", "msg").put("status", s))
         }
+    }
+
+    private fun self(c: Context) = JSONObject(prefs(c).getString("msg_self", "{}")!!)
+    private var sentLink = ""
+
+    /** Link vừa đổi: gửi vào đoạn chat của chính chủ máy. Máy đang khóa hay bận thì thử lại mỗi phút. */
+    fun onLink(c: Context, url: String, tries: Int = 0) {
+        main.postDelayed({
+            val who = self(c)
+            val name = who.optString("name")
+            if (name.isEmpty() || url == sentLink || Tunnel.status != url) return@postDelayed
+            val text = "RemoteCtl\nLink mới: $url\nMật khẩu: ${prefs(c).getString("auto_token", "")}"
+            send(name, who.optString("user"), text) { s ->
+                Logger.add("MSG", "gửi link mới: $s")
+                if (s.startsWith("Đã bấm Gửi")) sentLink = url
+                else if (tries < 10) onLink(c, url, tries + 1)
+            }
+        }, if (tries == 0) 8000L else 60000L)
     }
 
     private fun target(c: Context) = JSONObject(prefs(c).getString("msg_auto", "{}")!!)

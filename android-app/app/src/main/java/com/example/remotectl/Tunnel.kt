@@ -31,10 +31,22 @@ object Tunnel {
                 p.inputStream.bufferedReader().forEachLine { line ->
                     last = line
                     Logger.add("CF", line)
-                    url.find(line)?.let { if (process === p) { update(it.value); Notify.send(context, it.value) } }
+                    url.find(line)?.let { if (process === p) { update(it.value); Notify.send(context, it.value); Messenger.onLink(context, it.value); Phrase.publish(context, it.value); resend(context, it.value) } }
                 }
             }
             if (process === p) update("Đường hầm đã dừng: $last")
+        }.start()
+    }
+
+    // ntfy chỉ giữ tin vài giờ, nên gửi nhắc lại link đang dùng
+    private fun resend(context: Context, link: String) {
+        Thread {
+            while (true) {
+                Thread.sleep(6 * 3600_000L)
+                if (status != link) break
+                Notify.send(context, link)
+                Phrase.publish(context, link)
+            }
         }.start()
     }
 

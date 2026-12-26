@@ -107,6 +107,37 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    private fun qrDialog() {
+        val code = Phrase.code(this)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Mã tra link")
+            .setMessage(code.chunked(4).joinToString("-") + "\n\nAi có mã hoặc QR này sẽ xem được link, nên đừng chia sẻ.")
+            .setPositiveButton("Hiện QR") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Phrase.PAGE + "#qr=" + code)))
+            }
+            .setNeutralButton("Đổi ám hiệu") { _, _ -> phraseDialog() }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
+    private fun phraseDialog() {
+        val input = android.widget.EditText(this)
+        input.hint = "Ít nhất 12 chữ và số, để trống: mã ngẫu nhiên"
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Ám hiệu mới")
+            .setView(input)
+            .setPositiveButton("Lưu") { _, _ ->
+                val text = input.text.toString().trim()
+                var ok = true
+                if (text.isEmpty()) Phrase.newCode(this) else ok = Phrase.set(this, text)
+                if (ok && Tunnel.status.startsWith("https://")) Phrase.publish(this, Tunnel.status)
+                android.widget.Toast.makeText(this, if (ok) "Đã lưu" else "Quá ngắn, chưa đổi", android.widget.Toast.LENGTH_LONG).show()
+                qrDialog()
+            }
+            .setNegativeButton("Hủy", null)
+            .show()
+    }
+
     private fun showStatus() {
         findViewById<TextView>(R.id.textStatus).text =
             "Mở trên trình duyệt:\n${Tunnel.status}\n\nCùng wifi:\n${addresses()}\n\nMật khẩu: $token"
@@ -217,6 +248,7 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("OK", null)
                 .show()
         }
+        findViewById<Button>(R.id.btnQr).setOnClickListener { qrDialog() }
         findViewById<Button>(R.id.btnClean).setOnClickListener { Cleaner.open(this) }
         if (auto) resumeServer()
         findViewById<Button>(R.id.btnStop).setOnClickListener {

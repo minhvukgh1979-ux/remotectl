@@ -1,0 +1,37 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Tra link</title>
+<style>:root{color-scheme:light dark}body{font:18px system-ui;max-width:26em;margin:3em auto;padding:0 1em;text-align:center}input,button{font:inherit;padding:.6em;width:100%;box-sizing:border-box;margin:.3em 0}#out{word-break:break-all}img{width:min(100%,20em);image-rendering:pixelated;background:#fff}</style>
+<form id="f"><input id="p" type="password" placeholder="Mã tra link" autocomplete="off" required><button>Xem link</button></form><p id="out"></p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+const out=document.getElementById('out'),form=document.getElementById('f');
+const clean=s=>s.toLowerCase().normalize('NFD').replace(/đ/g,'d').replace(/[^a-z0-9]/g,'');
+async function find(code){
+  out.textContent='Đang tìm…';
+  try{
+    const enc=new TextEncoder();
+    const key=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveBits']);
+    const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('remotectl'),iterations:200000},key,128);
+    const topic='rcl-'+[...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const res=await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=12h`);
+    if(!res.ok)throw new Error(res.status);
+    const found=(await res.text()).split('\n').filter(Boolean).map(JSON.parse).filter(m=>/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(m.message)).pop();
+    if(!found){out.textContent='Chưa thấy link. Kiểm tra mã, hoặc server chưa chạy.';return}
+    const a=document.createElement('a');a.href=found.message;a.textContent=found.message;
+    out.replaceChildren(a,document.createElement('br'),'Gửi lúc '+new Date(found.time*1000).toLocaleString('vi-VN'));
+  }catch(err){out.textContent='Không lấy được link, thử lại sau.'}
+}
+form.onsubmit=e=>{e.preventDefault();find(clean(document.getElementById('p').value))};
+function route(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('qr')){
+    form.hidden=true;
+    try{
+      const q=qrcode(0,'M');q.addData(location.href.split('#')[0]+'#k='+clean(h.get('qr')));q.make();
+      const img=new Image();img.src=q.createDataURL(8,32);img.alt='Mã QR tra link';
+      out.replaceChildren(img,document.createElement('br'),'Quét bằng máy khác, hoặc chụp màn hình để cất.');
+    }catch(err){out.textContent='Không tạo được QR, tải lại trang.'}
+  }else if(h.get('k')){form.hidden=false;find(clean(h.get('k')))}
+}
+addEventListener('hashchange',route);route();
+</script></html>

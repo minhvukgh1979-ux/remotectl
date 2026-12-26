@@ -1,3 +1,8 @@
+- Tự đặt được ám hiệu thay cho mã ngẫu nhiên.
+- Mã tra link do app tạo (đổi được) và QR để quét, thay cho ám hiệu.
+- Trang tra link (docs/index.html).
+- Gửi nhắc lại link lên kênh ntfy mỗi 6 giờ.
+- Link đổi thì tự gửi vào đoạn chat Messenger của chính bạn (bật trong mục Messenger).
 - Sửa đi sai vị trí: app chỉ đếm tối đa 6 nấc dọc trong khi camera xoay được hơn. Cần Về gốc và lưu lại các vị trí.
 - So hình: chờ lâu hơn và thử thêm vài lần để tránh dùng nhầm hình camera còn cũ (luồng RTSP trễ).
 - Bỏ tự gửi link khi có địa chỉ mới; giữ lại tự trả lời khi người chỉ định nhắn tới.
