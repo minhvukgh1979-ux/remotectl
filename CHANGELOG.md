@@ -1,3 +1,4 @@
+- Tự gửi link mới và mật khẩu qua Messenger cho người đã chọn; thêm mục Messenger trên web (thử nghiệm).
 - Lịch phát tiếng ra loa camera, kịch bản cảnh báo, ghi âm; phát hiện mọi chuyển động; bỏ nút thử mic và nghe.
 - Vị trí đặt tên, đi tuần lần lượt và bản đồ nhỏ, trên app và web (thử nghiệm).
 - Mẫu xoay "Quét toàn vùng", chỉnh được số nấc ngang và dọc.

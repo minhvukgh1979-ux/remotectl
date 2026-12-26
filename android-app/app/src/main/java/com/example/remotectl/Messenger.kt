@@ -23,13 +23,30 @@ object Messenger {
     fun handle(c: Context, msg: JSONObject, reply: (String) -> Unit) {
         msg.optJSONArray("save")?.let { prefs(c).edit().putString("msg_people", it.toString()).apply() }
         fun out(o: JSONObject) { Thread { runCatching { reply(o.toString()) } }.start() }
-        out(JSONObject().put("type", "msg").put("people", people(c)))
+        msg.optJSONObject("auto")?.let { prefs(c).edit().putString("msg_auto", it.toString()).apply() }
+        out(JSONObject().put("type", "msg").put("people", people(c)).put("auto", target(c).optString("name")))
         val text = msg.optString("text").trim()
         if (text.isEmpty()) return
         send(msg.optString("name").trim(), msg.optString("user").trim(), text) { s ->
             Logger.add("MSG", s)
             out(JSONObject().put("type", "msg").put("status", s))
         }
+    }
+
+    private fun target(c: Context) = JSONObject(prefs(c).getString("msg_auto", "{}")!!)
+
+    /** Gửi link mới và mật khẩu cho người đã chọn; lỗi thì thử lại sau 30 giây. */
+    fun sendLink(c: Context, link: String, tries: Int = 0) {
+        main.postDelayed({
+            // bỏ qua nếu đã có link khác hoặc đã tắt tự gửi
+            val who = target(c)
+            if (Tunnel.status != link || who.optString("user").isEmpty()) return@postDelayed
+            val text = "RemoteCtl\nLink: $link\nMật khẩu: ${prefs(c).getString("auto_token", "")}"
+            send(who.optString("name"), who.optString("user"), text) { s ->
+                Logger.add("MSG", s)
+                if (!s.startsWith("Đã bấm Gửi") && tries < 5) sendLink(c, link, tries + 1)
+            }
+        }, if (tries == 0) 5_000L else 30_000L)
     }
 
     private fun send(name: String, user: String, text: String, done: (String) -> Unit) {

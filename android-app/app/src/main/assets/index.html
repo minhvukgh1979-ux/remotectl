@@ -55,7 +55,7 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <section><h3>Màn hình</h3><label>Độ sáng <input id="bri" type="range" min="1" max="255"></label><br><label>Tự tắt sau <select id="off"><option value="30000">30 giây</option><option value="60000">1 phút</option><option value="300000">5 phút</option><option value="1800000">30 phút</option><option value="0">Không bao giờ</option></select></label><button id="wake">🔓 Đánh thức và vuốt mở</button></section>
 <section><h3>Vị trí</h3><button id="loc">📍 Xem vị trí trên bản đồ</button><p id="locinfo"></p><iframe id="map" title="Bản đồ" hidden style="width:100%;height:300px;border:0"></iframe></section>
 <section><h3>Chữ và bộ nhớ tạm</h3><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button><label><input id="live" type="checkbox"> Gõ trực tiếp</label><br><textarea id="clip" rows="3" style="width:90%" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea><br><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></section>
-<section><h3>Messenger</h3><select id="mwho" aria-label="Người nhận"></select><button id="mdel">🗑 Xóa người này</button><br><textarea id="mtext" rows="3" style="width:90%" placeholder="Nội dung tin nhắn"></textarea><br><button id="msend">📨 Gửi</button><p id="mstat" role="status"></p>
+<section><h3>Messenger</h3><select id="mwho" aria-label="Người nhận"></select><button id="mdel">🗑 Xóa người này</button><br><button id="mauto">⭐ Tự gửi link và mật khẩu cho người này</button><button id="mautooff">Tắt tự gửi</button><p id="mautost"></p><textarea id="mtext" rows="3" style="width:90%" placeholder="Nội dung tin nhắn"></textarea><br><button id="msend">📨 Gửi</button><p id="mstat" role="status"></p>
 <details><summary>+ Thêm người nhận</summary><input id="mname" placeholder="Tên đúng như trong Messenger"><input id="muser" placeholder="Username (phần sau m.me/)"><button id="madd">Lưu</button></details></section>
 <section><h3>Quản lý máy</h3><button id="dev">📊 Thông tin và ứng dụng</button><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button>
 <div id="devbox" hidden style="text-align:left"><pre id="devinfo" style="white-space:pre-wrap;font-size:12px"></pre><div id="devapps"></div></div>
@@ -67,10 +67,12 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 const $=id=>document.getElementById(id);let ws,start,url;
 const cmd=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
 let people=[];
-function showMsg(m){if(m.status)$('mstat').textContent=m.status;if(m.people){people=m.people;const k=$('mwho').value;$('mwho').replaceChildren(...people.map(p=>new Option(p.name,p.user)));if(people.some(p=>p.user===k))$('mwho').value=k}}
+function showMsg(m){if(m.status)$('mstat').textContent=m.status;if(m.auto!=null)$('mautost').textContent=m.auto?'Đang tự gửi link cho: '+m.auto:'Chưa bật tự gửi link';if(m.people){people=m.people;const k=$('mwho').value;$('mwho').replaceChildren(...people.map(p=>new Option(p.name,p.user)));if(people.some(p=>p.user===k))$('mwho').value=k}}
 const savePeople=()=>cmd({action:'msg',save:people});
 $('madd').onclick=()=>{const name=$('mname').value.trim(),user=$('muser').value.trim().replace(/^.*m\.me\//,'');if(!name||!/^[A-Za-z0-9.]+$/.test(user)){$('mstat').textContent='Nhập tên và username (chữ, số, dấu chấm)';return}people=people.filter(p=>p.user!==user).concat({name,user});savePeople();$('mname').value=$('muser').value=''};
 $('mdel').onclick=()=>{const p=people[$('mwho').selectedIndex];if(p&&confirm('Xóa '+p.name+'?')){people=people.filter(x=>x!==p);savePeople()}};
+$('mauto').onclick=()=>{const p=people[$('mwho').selectedIndex];if(!p){$('mstat').textContent='Chọn người nhận trước';return}if(confirm('Mật khẩu sẽ nằm trong đoạn chat với '+p.name+'. Ai đọc được có thể điều khiển máy. Bật?'))cmd({action:'msg',auto:{name:p.name,user:p.user}})};
+$('mautooff').onclick=()=>cmd({action:'msg',auto:{}});
 $('msend').onclick=()=>{const p=people[$('mwho').selectedIndex],text=$('mtext').value.trim();if(!p||!text){$('mstat').textContent='Chọn người nhận và gõ nội dung';return}$('mstat').textContent='Đang gửi...';cmd({action:'msg',name:p.name,user:p.user,text})};
 $('go').onclick=()=>{
   if(ws)ws.close();
