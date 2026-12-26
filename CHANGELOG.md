@@ -1,3 +1,5 @@
+- Xóa hết vị trí thì dòng trạng thái không còn ghi tên vị trí cũ.
+- Nhật ký vị trí (SO HÌNH, NẤC...) gộp vào "Tải log" trên web để dễ kiểm tra.
 - Tới vị trí đã lưu: đếm nấc rồi so hình để chỉnh đúng.
 - Sửa lỗi Về gốc và đi vị trí bị dừng khi camera không trả lời lệnh Stop.
 - Xóa video thì danh sách chuyển động và vạch đỏ cũng mất theo.

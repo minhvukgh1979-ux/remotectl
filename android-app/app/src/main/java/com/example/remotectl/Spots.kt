@@ -35,6 +35,7 @@ object Spots {
 
     /** Nhật ký di chuyển riêng, quá 400 KB thì bỏ nửa cũ. */
     @Synchronized fun log(line: String) {
+        Logger.add("SPOT", line) // để cùng hiện trong "Tải log" trên web, dễ dò lỗi
         val f = file ?: return
         runCatching {
             if (f.length() > 400_000) f.writeText(f.readText().takeLast(200_000))
@@ -108,7 +109,10 @@ object Spots {
                     msg = if (picture == null) "Đã lưu $name (chưa có ảnh mẫu: mở tab Camera rồi lưu lại)" else "Đã lưu $name kèm ảnh mẫu"
                 }
             }
-            "del" -> if (i in 0 until spots.length()) { stop(); spots.remove(i); save(c) }
+            "del" -> if (i in 0 until spots.length()) {
+                stop(); spots.remove(i); save(c)
+                msg = if (spots.length() == 0) "Danh sách trống" else "Đã xóa"
+            }
             "go" -> spots.optJSONObject(i)?.let {
                 stop(); target = it
                 if (!known) home()
