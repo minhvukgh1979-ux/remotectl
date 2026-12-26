@@ -131,6 +131,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        Fold.tabs((findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as android.view.ViewGroup).getChildAt(0) as android.widget.LinearLayout)
         title = "RemoteCtl ${BuildConfig.VERSION_NAME}"
         Logger.init(this)
         prefs = getSharedPreferences("remotectl", MODE_PRIVATE)

@@ -60,7 +60,68 @@ class ControlAccessibilityService : AccessibilityService() {
 
     private fun windowManager() = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
 
+    // gõ phím trực tiếp: nhớ chữ vừa đặt, vì nội dung đọc lại từ ô có thể chưa kịp cập nhật
+    private var lastNode: AccessibilityNodeInfo? = null
+    private var lastText = ""
+    private var lastAt = 0L
+
+    private fun typeKeys(cmd: JSONObject) {
+        val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (node == null || !node.isEditable) return pressPad(cmd.optInt("del"), cmd.optString("ins"))
+        if (cmd.optBoolean("enter")) {
+            lastAt = 0
+            if (Build.VERSION.SDK_INT >= 30 &&
+                node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) return
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        val recent = node == lastNode && now - lastAt < 2000
+        // ô mật khẩu chỉ đọc được dấu chấm, nên chỉ dựa vào chữ đã gõ từ máy tính
+        val base = when {
+            recent || (node.isPassword && node == lastNode) -> lastText
+            node.isPassword || (Build.VERSION.SDK_INT >= 26 && node.isShowingHintText) -> ""
+            else -> node.text?.toString() ?: ""
+        }
+        val text = base.dropLast(cmd.optInt("del")) +
+            (if (cmd.optBoolean("enter")) "\n" else cmd.optString("ins"))
+        typeText(text)
+        lastNode = node
+        lastText = text
+        lastAt = now
+    }
+
+    /** Không có ô nhập chữ (quay số, mã PIN): bấm nút số trên màn hình ứng với phím đã gõ. */
+    private fun pressPad(del: Int, ins: String) {
+        repeat(del) {
+            pressButton { label -> listOf("delete", "backspace", "xóa", "xoá").any { label.startsWith(it, true) } }
+        }
+        for (c in ins) {
+            if (c !in "0123456789*#") continue
+            pressButton { label ->
+                label == c.toString() || (label.length > 1 && label[0] == c && label[1] in ", \n")
+            }
+        }
+    }
+
+    private fun pressButton(match: (String) -> Boolean) {
+        fun find(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (n == null) return null
+            val labels = listOfNotNull(n.text?.toString(), n.contentDescription?.toString())
+            if (n.isVisibleToUser && labels.any { match(it.trim()) }) return n
+            for (i in 0 until n.childCount) find(n.getChild(i))?.let { return it }
+            return null
+        }
+        var node = find(rootInActiveWindow) ?: return Logger.add("ACCESS", "gõ phím: không thấy nút tương ứng")
+        // nhãn thường nằm trong nút, nên bấm vào phần tử cha bấm được
+        while (!node.isClickable) node = node.parent ?: return
+        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
     private fun handleCommand(cmd: JSONObject) {
+        // bấm, vuốt hay phím điều hướng thì ô đang gõ có thể đã đổi
+        if (cmd.optString("action") in listOf("tap", "swipe", "key", "paste", "text")) {
+            lastNode = null
+            lastAt = 0
+        }
         when (cmd.optString("action")) {
             "tap" -> {
                 val (w, h) = screenSize()
@@ -75,6 +136,7 @@ class ControlAccessibilityService : AccessibilityService() {
                 )
             }
             "text" -> typeText(cmd.optString("value"))
+            "type" -> typeKeys(cmd)
             "paste" -> {
                 (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                     .setPrimaryClip(android.content.ClipData.newPlainText("RemoteCtl", cmd.optString("value")))
@@ -109,7 +171,7 @@ class ControlAccessibilityService : AccessibilityService() {
      * that is already focused and editable.
      */
     private fun typeText(value: String) {
-        val node = findFocusedEditable(rootInActiveWindow) ?: return
+        val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
         val arguments = android.os.Bundle()
         arguments.putCharSequence(
             AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value

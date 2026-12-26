@@ -1,3 +1,8 @@
+- Bố cục mới cho app và web: tab, khối thu gọn, hình luôn ở trên hoặc bên trái.
+- Danh sách có khung cuộn, chọn được số dòng hiển thị.
+- Gộp xoay, vị trí, phát tiếng thành một mục Kịch bản trên web.
+- Gõ số, *, # trên máy tính để bấm bàn phím quay số.
+- Bấm lên hình rồi gõ thẳng bằng bàn phím máy tính.
 - Tự gửi link mới và mật khẩu qua Messenger cho người đã chọn; thêm mục Messenger trên web (thử nghiệm).
 - Lịch phát tiếng ra loa camera, kịch bản cảnh báo, ghi âm; phát hiện mọi chuyển động; bỏ nút thử mic và nghe.
 - Vị trí đặt tên, đi tuần lần lượt và bản đồ nhỏ, trên app và web (thử nghiệm).

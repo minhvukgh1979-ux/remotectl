@@ -49,20 +49,24 @@ class CameraActivity : AppCompatActivity() {
         frame.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         root.addView(status)
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        // hình ở trên, các khối điều khiển cuộn ở dưới
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(android.widget.ScrollView(this).apply { addView(controls) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        Fold.flows(Fold.section(controls, "🎬 Kịch bản", "flow", true))
+        var box = Fold.section(controls, "Xoay camera", "ptz", true)
         fun row(vararg items: Pair<String, () -> Unit>) {
             val line = LinearLayout(this)
             for ((label, action) in items) line.addView(Button(this).apply {
                 text = label
                 setOnClickListener { action() }
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            root.addView(line)
+            box.addView(line)
         }
         fun move(dir: String) {
             Logger.add("PTZ", "bấm $dir")
             Ptz.move(url, dir) { s -> runOnUiThread { status.text = s } }
         }
         row("◀" to { move("left") }, "▲" to { move("up") }, "▼" to { move("down") }, "▶" to { move("right") })
-        row("▶ Thử mẫu xoay" to { tryPattern() }, "⏹ Dừng thử" to { Patrol.stopTest() })
         fun full(on: Boolean) {
             filled = on
             for (i in 0 until root.childCount) root.getChildAt(i).let {
@@ -72,9 +76,11 @@ class CameraActivity : AppCompatActivity() {
         }
         video.setOnClickListener { if (filled) full(false) }
         row("⛶ Tràn màn (chạm hình để thoát)" to { full(true) })
+        box = Fold.section(controls, "Công cụ", "tools")
         row("Kết nối lại" to { play() }, "Gửi log" to { share() })
-        row("🎵 Nhạc 4s" to { Sounds.play(this, org.json.JSONObject().put("say", Sounds.MUSIC)) }, "⏰ Lịch phát tiếng" to { soundList() }, "🧠 Phát hiện" to { detectDialog() })
-        root.addView(SpotsPanel(this) { url })
+        row("🧠 Phát hiện" to { detectDialog() })
+        Fold.section(controls, "Vị trí", "spots").addView(SpotsPanel(this) { url })
+        box = Fold.section(controls, "Âm thanh và phóng to", "audio")
         val hear = Button(this).apply { text = "🔇 Đang tắt tiếng camera" }
         hear.setOnClickListener {
             listening = !listening
@@ -90,7 +96,7 @@ class CameraActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
         })
-        root.addView(LinearLayout(this).apply {
+        box.addView(LinearLayout(this).apply {
             addView(hear)
             addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
         })
@@ -102,8 +108,8 @@ class CameraActivity : AppCompatActivity() {
             }
             true
         }
-        root.addView(talk, LinearLayout.LayoutParams(-1, -2))
-        Zoom.row(root, video, frame)
+        box.addView(talk, LinearLayout.LayoutParams(-1, -2))
+        Zoom.row(box, video, frame)
         setContentView(root)
     }
 

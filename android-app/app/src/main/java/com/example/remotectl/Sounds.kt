@@ -81,9 +81,10 @@ object Sounds {
     private val loud = Executors.newSingleThreadExecutor()
     private val turn = java.util.concurrent.atomic.AtomicInteger()
     @Volatile private var busy = false
+    val playing get() = busy
 
     /** Người dùng giữ nút nói thì ngắt tiếng đang phát theo lịch. */
-    fun hush() { turn.incrementAndGet() }
+    fun hush() { turn.incrementAndGet(); busy = false }
 
     /** Phát ra loa camera. */
     fun play(c: Context, s: JSONObject) {

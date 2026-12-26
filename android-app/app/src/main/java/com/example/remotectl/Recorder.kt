@@ -126,7 +126,7 @@ object Recorder {
                 .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "remotectl:rec")
             wifi = lock.apply { acquire() }
             connect()
-            Patrol.start(app, address)
+            // mẫu tự xoay cũ đã gộp vào Kịch bản (Flow)
             main.postDelayed(watchdog, 30_000)
         }
     }

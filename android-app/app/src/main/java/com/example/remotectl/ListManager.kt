@@ -51,7 +51,23 @@ object ListManager {
             if (sortable) { button(row, "▲", 0f) { move(i - 1) }; button(row, "▼", 0f) { move(i + 1) } }
             rows.addView(row)
         }
-        root.addView(ScrollView(c).apply { addView(rows) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        // chọn số dòng hiện ra, phần còn lại cuộn; app nhớ lựa chọn
+        val prefs = c.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
+        val counts = listOf(3, 5, 8, 12)
+        val rowPx = (60 * c.resources.displayMetrics.density).toInt()
+        val scroll = ScrollView(c).apply { addView(rows); isScrollbarFadingEnabled = false }
+        val pick = android.widget.Spinner(c)
+        pick.adapter = android.widget.ArrayAdapter(c, android.R.layout.simple_spinner_dropdown_item, counts.map { "Hiện $it dòng" })
+        pick.setSelection(counts.indexOf(prefs.getInt("listRows", 5)).coerceAtLeast(0))
+        pick.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, i: Int, id: Long) {
+                prefs.edit().putInt("listRows", counts[i]).apply()
+                scroll.layoutParams = scroll.layoutParams.apply { height = minOf(counts[i], maxOf(1, labels.size)) * rowPx }
+            }
+            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
+        }
+        root.addView(pick)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 5 * rowPx))
         dialog = AlertDialog.Builder(c).setTitle(title).setView(root).setNegativeButton("Đóng", null).create()
         dialog.show()
     }
