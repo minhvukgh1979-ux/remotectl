@@ -222,6 +222,9 @@ object HostServer {
                         msg.optJSONObject("test")?.let { Sounds.play(c, it) }
                         send(JSONObject().put("type", "sounds").put("items", Sounds.load(c)).toString())
                     }
+                    else if (msg.optString("action") == "msg") app?.let { c ->
+                        Messenger.handle(c, msg) { s -> send(s) }
+                    }
                     else if (msg.optString("action") == "device") {
                         app?.let { c -> Device.handle(c, msg) { s -> runCatching { send(s) } } }
                     }

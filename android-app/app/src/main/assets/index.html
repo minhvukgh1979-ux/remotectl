@@ -55,6 +55,8 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <section><h3>Màn hình</h3><label>Độ sáng <input id="bri" type="range" min="1" max="255"></label><br><label>Tự tắt sau <select id="off"><option value="30000">30 giây</option><option value="60000">1 phút</option><option value="300000">5 phút</option><option value="1800000">30 phút</option><option value="0">Không bao giờ</option></select></label><button id="wake">🔓 Đánh thức và vuốt mở</button></section>
 <section><h3>Vị trí</h3><button id="loc">📍 Xem vị trí trên bản đồ</button><p id="locinfo"></p><iframe id="map" title="Bản đồ" hidden style="width:100%;height:300px;border:0"></iframe></section>
 <section><h3>Chữ và bộ nhớ tạm</h3><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button><label><input id="live" type="checkbox"> Gõ trực tiếp</label><br><textarea id="clip" rows="3" style="width:90%" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea><br><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></section>
+<section><h3>Messenger</h3><select id="mwho" aria-label="Người nhận"></select><button id="mdel">🗑 Xóa người này</button><br><textarea id="mtext" rows="3" style="width:90%" placeholder="Nội dung tin nhắn"></textarea><br><button id="msend">📨 Gửi</button><p id="mstat" role="status"></p>
+<details><summary>+ Thêm người nhận</summary><input id="mname" placeholder="Tên đúng như trong Messenger"><input id="muser" placeholder="Username (phần sau m.me/)"><button id="madd">Lưu</button></details></section>
 <section><h3>Quản lý máy</h3><button id="dev">📊 Thông tin và ứng dụng</button><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button>
 <div id="devbox" hidden style="text-align:left"><pre id="devinfo" style="white-space:pre-wrap;font-size:12px"></pre><div id="devapps"></div></div>
 <details style="text-align:left;font-size:13px"><summary>Lịch sử đăng nhập</summary><ul id="log"></ul></details></section>
@@ -64,6 +66,12 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <script>
 const $=id=>document.getElementById(id);let ws,start,url;
 const cmd=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+let people=[];
+function showMsg(m){if(m.status)$('mstat').textContent=m.status;if(m.people){people=m.people;const k=$('mwho').value;$('mwho').replaceChildren(...people.map(p=>new Option(p.name,p.user)));if(people.some(p=>p.user===k))$('mwho').value=k}}
+const savePeople=()=>cmd({action:'msg',save:people});
+$('madd').onclick=()=>{const name=$('mname').value.trim(),user=$('muser').value.trim().replace(/^.*m\.me\//,'');if(!name||!/^[A-Za-z0-9.]+$/.test(user)){$('mstat').textContent='Nhập tên và username (chữ, số, dấu chấm)';return}people=people.filter(p=>p.user!==user).concat({name,user});savePeople();$('mname').value=$('muser').value=''};
+$('mdel').onclick=()=>{const p=people[$('mwho').selectedIndex];if(p&&confirm('Xóa '+p.name+'?')){people=people.filter(x=>x!==p);savePeople()}};
+$('msend').onclick=()=>{const p=people[$('mwho').selectedIndex],text=$('mtext').value.trim();if(!p||!text){$('mstat').textContent='Chọn người nhận và gõ nội dung';return}$('mstat').textContent='Đang gửi...';cmd({action:'msg',name:p.name,user:p.user,text})};
 $('go').onclick=()=>{
   if(ws)ws.close();
   stopFind();
@@ -72,7 +80,7 @@ $('go').onclick=()=>{
   w.onmessage=e=>{
     if(typeof e.data==='string'){const m=JSON.parse(e.data);
       if(m.type==='screen')showScreen(m);else if(m.type==='loc')showLoc(m);else if(m.type==='rec'){showRec(m);showEv()}else if(m.type==='detect')showDet(m);else if(m.type==='spots'){showSpots(m);$('stepms').value=m.ms;if(document.activeElement!==$('gap')){$('gap').value=m.gap;$('gapv').textContent=m.gap/1000}$('spcount').textContent='Đếm: ngang '+Math.abs(m.cx)+', dọc '+Math.abs(m.cy);
-        if(m.log!=null){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([m.log],{type:'text/plain'}));a.download='di-chuyen.txt';a.click()}}else if(m.type==='sounds'){snds=m.items;showSnd()}else if(m.type==='device')showDev(m);else if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=$('mvnote').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality();cmd({action:'screen'})}return}
+        if(m.log!=null){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([m.log],{type:'text/plain'}));a.download='di-chuyen.txt';a.click()}}else if(m.type==='sounds'){snds=m.items;showSnd()}else if(m.type==='device')showDev(m);else if(m.type==='msg')showMsg(m);else if(m.type==='clip')gotClip(m.text);else if(m.type==='topic')topic=m.topic;else if(m.type==='note')$('note').textContent=$('mvnote').textContent=m.text;else if(m.type==='logfile')saveLog(m.text);else if(m.type==='pong')ping=Date.now()-m.t;else if(m.type==='log')showLog(m.items);else{setCam(false);$('st').textContent='Đã kết nối';show(true);quality();cmd({action:'screen'});cmd({action:'msg'})}return}
     bytes+=e.data.byteLength;const h=new Uint8Array(e.data,0,2);
     if(h[0]===65&&h[1]===85){playAudio(e.data);return}
     frames++;
