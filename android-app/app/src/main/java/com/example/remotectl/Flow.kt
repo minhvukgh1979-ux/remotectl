@@ -78,8 +78,9 @@ object Flow {
                     }
                 }
                 "wait" -> pause((v.toLongOrNull() ?: 5).coerceIn(1, 3600) * 1000, mine)
-                "say", "music" -> {
-                    Sounds.play(app!!, JSONObject().put("say", if (type == "music") Sounds.MUSIC else v))
+                "say", "music", "file" -> {
+                    Sounds.play(app!!, if (type == "file") JSONObject().put("file", v)
+                        else JSONObject().put("say", if (type == "music") Sounds.MUSIC else v))
                     do { pause(300, mine) } while (mine == run && Sounds.playing)
                 }
             }

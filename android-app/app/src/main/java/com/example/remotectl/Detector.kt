@@ -104,7 +104,17 @@ object Detector {
         ?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10
 
     /** Mỗi dòng: thời điểm (mili giây), tên đối tượng. */
-    fun events(c: Context): List<Pair<Long, String>> = synchronized(this) {
+    /** Chỉ trả những lần phát hiện còn video: xóa video thì dòng và vạch đỏ cũng mất theo. */
+    fun events(c: Context): List<Pair<Long, String>> {
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.US)
+        // tên tệp là giờ bắt đầu, lần sửa cuối là giờ kết thúc; tính cả đoạn đang ghi
+        val spans = Recorder.dirs(c).flatMap { it.listFiles()?.toList().orEmpty() }
+            .filter { it.name.length == 23 && it.name.endsWith(".mp4") }
+            .mapNotNull { f -> runCatching { format.parse(f.name.take(19))!!.time - 1000 to f.lastModified() + 5000 }.getOrNull() }
+        return allEvents(c).filter { e -> spans.any { e.first >= it.first && e.first <= it.second } }
+    }
+
+    private fun allEvents(c: Context): List<Pair<Long, String>> = synchronized(this) {
         File(c.filesDir, "events.txt").takeIf { it.exists() }?.readLines().orEmpty().mapNotNull {
             val p = it.split(",", limit = 2)
             p[0].toLongOrNull()?.let { t -> t to p.getOrElse(1) { "" } }

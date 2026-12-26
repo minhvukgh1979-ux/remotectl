@@ -458,6 +458,7 @@ function showEv(){
     u.style.cssText=`position:absolute;top:0;height:50%;width:3px;background:red;pointer-events:none;left:${(h*3600+m*60+s)/864}%`;
     $('tl').append(u);
   }
+  if(!rs.files.length){$('now').textContent='Chưa có video nào';$('hvid').removeAttribute('src');$('hvid').load()}
   $('ev').replaceChildren(...list.slice(-20).reverse().map(e=>{
     const b=document.createElement('button');b.textContent=e.n+' '+e.at.slice(11).replace(/-/g,':');
     b.onclick=()=>{const f=rs.files.filter(f=>f.slice(0,19)<=e.at).sort().pop();if(f){play(f);$('now').textContent='Đoạn có '+e.n.toLowerCase()+' lúc '+e.at.slice(11).replace(/-/g,':')}};
@@ -757,7 +758,7 @@ img.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&!cam){reset();s
 (()=>{
 const app=document.getElementById('app'),box=document.createElement('section');
 box.innerHTML='<h3>🎬 Kịch bản</h3><p id="fst" role="status" style="font-weight:600"></p><div class="row"><select id="fsel" aria-label="Kịch bản"></select><button id="fnew">＋ Mới</button><button id="fdel">🗑 Xóa</button></div><div class="row"><input id="fname" placeholder="Tên kịch bản"><label>Từ <input id="ffrom" type="time"></label><label>Đến <input id="fto" type="time"></label><label><input id="floop" type="checkbox"> Lặp lại</label></div><ol id="fsteps" style="text-align:left"></ol><div class="row"><select id="ft" aria-label="Loại bước"><option value="left">Xoay trái (số nấc)</option><option value="right">Xoay phải (số nấc)</option><option value="up">Xoay lên (số nấc)</option><option value="down">Xoay xuống (số nấc)</option><option value="spot">Đến vị trí (tên)</option><option value="wait">Chờ (giây)</option><option value="say">Đọc câu</option><option value="music">Phát nhạc</option></select><input id="fv" placeholder="Giá trị"><button id="fadd">Thêm bước</button></div><div class="row"><button id="fsave">💾 Lưu</button><button id="frun">▶ Kích hoạt</button><button id="fstop">⏹ Dừng</button></div>';
-app.querySelector('.pm').prepend(box);
+app.querySelector('div.pm').prepend(box);
 const q=id=>document.getElementById(id),label=Object.fromEntries([...q('ft').options].map(o=>[o.value,o.text.replace(/ \(.*/,'')]));
 let list=[],at=0,dirty=false;
 const cur=()=>list[at];
@@ -796,7 +797,8 @@ const css=document.createElement('style');css.textContent='select[aria-label="T�
 })();
 </script>
 <style>
-.sl{overflow-y:auto!important;overscroll-behavior:contain;border:1px solid var(--line,#38485e);border-radius:10px;padding:4px 8px;margin:4px 0;scrollbar-width:thin}
+.sl>*{box-sizing:border-box;margin-left:0!important;margin-right:0!important}
+.sl{overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;border:1px solid var(--line,#38485e);border-radius:10px;padding:4px 8px;margin:4px 0;scrollbar-width:thin}
 #ev.sl>button{display:block;width:100%;text-align:left}
 .sl>label>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rowsel{display:block;text-align:right;font-size:12px;opacity:.8}.rowsel select{min-height:32px;padding:2px 6px}
@@ -844,5 +846,46 @@ const all=shut=>right.querySelectorAll('section>h3').forEach(h=>{if(h.parentNode
 const bar=document.createElement('div');bar.className='row';
 for(const[t,v]of[['▸ Thu gọn tất cả',true],['▾ Mở tất cả',false]]){const b=document.createElement('button');b.textContent=t;b.onclick=()=>all(v);bar.append(b)}
 right.prepend(bar);app.append(left,right);
+})();
+</script>
+<script>
+// âm thanh nằm trong mục Kịch bản: ghi âm, tệp nhạc, câu soạn sẵn
+(()=>{
+const q=id=>document.getElementById(id),type=q('ft'),value=q('fv');
+type.add(new Option('Phát bản ghi âm / tệp nhạc','file'));
+const files=document.createElement('select');files.setAttribute('aria-label','Bản ghi âm hoặc tệp nhạc');files.hidden=true;value.after(files);
+const row=document.createElement('div');row.className='row';
+const del=document.createElement('button');del.textContent='🗑 Xóa âm thanh';
+row.append(q('srec'),q('sfile').parentNode,q('scr'),del);q('fadd').parentNode.after(row);
+let drawn='';
+const fill=()=>{
+  const own=snds.filter(s=>s.file),key=JSON.stringify(own);
+  if(key!==drawn){drawn=key;const old=files.value;files.replaceChildren(...own.map(s=>new Option(s.name||s.file,s.file)));
+    if(own.some(s=>s.file===old))files.value=old}
+};
+setInterval(()=>{fill();
+  for(const li of q('fsteps').children)for(const s of snds)if(s.file&&li.firstChild.textContent.includes(s.file))li.firstChild.textContent=li.firstChild.textContent.replace(s.file,s.name||'âm thanh');
+},700);
+type.addEventListener('change',()=>{const f=type.value==='file';files.hidden=!f;value.hidden=f||type.value==='music';if(f){cmd({action:'sounds'});if(!files.options.length)q('note').textContent='Chưa có âm thanh: bấm Ghi âm hoặc chọn tệp nhạc'}});
+// điền tên tệp vào ô giá trị trước khi nút Thêm bước đọc nó
+q('fadd').addEventListener('click',()=>{if(type.value==='file')value.value=files.value},true);
+q('scr').onchange=()=>{const p=scripts[q('scr').value];q('scr').value='';if(!p)return;type.value='say';type.dispatchEvent(new Event('change'));value.value=p[1];q('note').textContent='Bấm Thêm bước để đưa câu này vào kịch bản'};
+del.onclick=()=>{const f=files.value;if(!f){type.value='file';type.dispatchEvent(new Event('change'));return}
+  if(confirm('Xóa '+files.selectedOptions[0].text+'?')){snds=snds.filter(s=>s.file!==f);cmd({action:'sounds',save:snds});fill()}};
+cmd({action:'sounds'});
+})();
+</script>
+<script>
+// cho biết khung giờ ghi nào đang áp dụng và mỗi đoạn dài bao lâu
+(()=>{
+const info=document.createElement('p');info.style.fontWeight='600';
+document.getElementById('sc').closest('section').querySelector('h3').after(info);
+setInterval(()=>{
+  if(!scen){info.textContent='Đang đọc cài đặt ghi...';return}
+  const d=new Date(),now=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  const s=scen.sel>=0?scen.list[scen.sel]:scen.list.find(x=>x.from<x.to?now>=x.from&&now<x.to:now>=x.from||now<x.to);
+  info.textContent=!s?'Giờ này không có khung nào: không ghi':
+    'Đang áp dụng: '+s.name+(s.rec?' · lưu mỗi đoạn '+s.min+' phút':' · không ghi')+(rs.on===false?' · đầu ghi đang DỪNG':'');
+},1000);
 })();
 </script>

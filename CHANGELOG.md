@@ -1,3 +1,6 @@
+- Xóa video thì danh sách chuyển động và vạch đỏ cũng mất theo.
+- Sửa vị trí mục Kịch bản; hiện khung giờ ghi đang áp dụng và số phút mỗi đoạn.
+- Kịch bản phát được bản ghi âm, tệp nhạc và câu soạn sẵn.
 - Bố cục mới cho app và web: tab, khối thu gọn, hình luôn ở trên hoặc bên trái.
 - Danh sách có khung cuộn, chọn được số dòng hiển thị.
 - Gộp xoay, vị trí, phát tiếng thành một mục Kịch bản trên web.
