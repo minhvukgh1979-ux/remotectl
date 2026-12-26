@@ -27,9 +27,28 @@ object Spots {
 
     private fun prefs(c: Context) = c.getSharedPreferences("remotectl", Context.MODE_PRIVATE)
 
+    private var file: java.io.File? = null
+    private var cx = 0 // đếm nấc thật, không bị chặn theo tầm quay đã đặt
+    private var cy = 0
+    private var gap = 200 // nghỉ giữa hai nấc liên tiếp (ms)
+    private var doneAt = 0L
+
+    /** Nhật ký di chuyển riêng, quá 400 KB thì bỏ nửa cũ. */
+    @Synchronized fun log(line: String) {
+        val f = file ?: return
+        runCatching {
+            if (f.length() > 400_000) f.writeText(f.readText().takeLast(200_000))
+            val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+            f.appendText("$time $line\n")
+        }
+    }
+
     private fun load(c: Context) {
+        file = java.io.File(c.filesDir, "moves.log")
         val p = prefs(c)
         spots = JSONArray(p.getString("spots", "[]"))
+        gap = p.getInt("gapMs", 200)
+        Ptz.stepMs = p.getInt("stepMs", 400).toLong()
         w = p.getInt("spotW", 16); h = p.getInt("spotH", 6); wait = p.getInt("spotWait", 20)
     }
 
@@ -48,7 +67,33 @@ object Spots {
         load(c)
         url = address
         val i = m.optInt("i", -1)
-        when (m.optString("op")) {
+        val op = m.optString("op")
+        if (op != "get" && op != "log") log("LỆNH $op ${m.optString("name")} i=$i vị trí ($x,$y) đã biết gốc=$known")
+        when (op) {
+            "step" -> {
+                stop()
+                Ptz.stepMs = m.optInt("ms", 400).coerceIn(200, 1500).toLong()
+                prefs(c).edit().putInt("stepMs", Ptz.stepMs.toInt()).apply()
+                known = false
+                msg = "Đã đổi độ dài nấc: đo lại tầm quay và lưu lại các vị trí"
+            }
+            "gap" -> {
+                gap = m.optInt("ms", 200).coerceIn(0, 2000)
+                prefs(c).edit().putInt("gapMs", gap).apply()
+                msg = "Nghỉ giữa hai nấc: $gap ms"
+            }
+            "arrange" -> m.optJSONArray("order")?.let { order ->
+                stop()
+                val next = JSONArray()
+                var n = 0
+                for (k in 0 until order.length()) spots.optJSONObject(order.optInt(k))?.let {
+                    if (it.optInt("ord") > 0) it.put("ord", ++n) // lộ trình đánh số lại theo thứ tự mới
+                    next.put(it)
+                }
+                spots = next; save(c); msg = "Đã sắp xếp lại"
+            }
+            "count0" -> { stop(); cx = 0; cy = 0; msg = "Bắt đầu đếm: bấm mũi tên tới hết tầm" }
+            "probe" -> { Ptz.probe(url) { log(it) }; msg = "Đang hỏi camera, chờ 5 giây rồi tải nhật ký" }
             "home" -> { stop(); home(); run() }
             "add" -> {
                 val name = m.optString("name").trim().take(20)
@@ -89,7 +134,9 @@ object Spots {
             "range" -> { stop(); w = m.optInt("w", w).coerceIn(1, 40); h = m.optInt("h", h).coerceIn(1, 18); known = false; save(c) }
             "stop" -> stop()
         }
-        return state()
+        val out = state()
+        if (op == "log") out.put("log", runCatching { file?.readText() }.getOrNull().orEmpty())
+        return out
     }
 
     private fun state(): JSONObject {
@@ -103,10 +150,13 @@ object Spots {
         var next = find(target)
         if (next < 0 && tour && spots.length() > 0) route().let { r -> next = find(r[(turn + 1) % r.size]) }
         return JSONObject().put("type", "spots").put("list", spots).put("w", w).put("h", h).put("x", x).put("y", y)
-            .put("known", known).put("at", at).put("next", next).put("tour", tour).put("wait", wait).put("msg", msg)
+            .put("ms", Ptz.stepMs).put("gap", gap).put("cx", cx).put("cy", cy).put("known", known).put("at", at).put("next", next).put("tour", tour).put("wait", wait).put("msg", msg)
     }
 
-    private fun home() { known = false; homing = w + h + 4 }
+    private fun home() {
+        known = false; homing = w + h + 4
+        log("VỀ GỐC: ${w + 2} nấc trái rồi ${h + 2} nấc lên")
+    }
 
     @Synchronized fun stop() {
         if (tour || target != null || homing > 0) msg = "Đã dừng"
@@ -117,8 +167,11 @@ object Spots {
     private fun run() { main.removeCallbacks(tick); main.post(tick) }
 
     /** Ptz gọi sau mỗi nấc camera đã nhận, kể cả bấm tay và mẫu xoay. */
-    @Synchronized fun moved(dir: String) {
+    @Synchronized fun moved(dir: String, info: String) {
         busy = false
+        doneAt = System.currentTimeMillis()
+        when (dir) { "left" -> cx--; "right" -> cx++; "up" -> cy--; "down" -> cy++ }
+        log("NẤC $dir $info trước ($x,$y) gốc=$known, đếm ngang $cx dọc $cy")
         if (!known) return
         when (dir) {
             "left" -> x = maxOf(0, x - 1)
@@ -138,7 +191,7 @@ object Spots {
             if (!tour && target == null && homing == 0) return@synchronized
             Ptz.manualAt = System.currentTimeMillis() // mẫu xoay và xoay theo người tạm nghỉ
             val t = target
-            if (!busy) {
+            if (!busy && System.currentTimeMillis() - doneAt >= gap) {
                 if (homing > 0) {
                     step(if (homing > h + 2) "left" else "up")
                     if (--homing == 0) { x = 0; y = 0; known = true }
@@ -160,7 +213,7 @@ object Spots {
                     msg = "Đang tới " + r[turn].getString("name")
                 }
             }
-            main.postDelayed(this, 1500)
+            main.postDelayed(this, 50)
             Unit
         }
     }

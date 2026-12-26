@@ -19,6 +19,17 @@ import androidx.media3.exoplayer.rtsp.RtspMediaSource
 /** Xem và xoay camera ngay trên máy tính bảng. */
 class CameraActivity : AppCompatActivity() {
     private var player: ExoPlayer? = null
+    private var filled = false
+
+    /** Vừa khung, hoặc lấp kín màn hình khi đang tràn màn. */
+    private fun fit() {
+        val size = player?.videoSize ?: return
+        if (size.width == 0 || frame.width == 0) return
+        val a = frame.width.toFloat() / size.width
+        val b = frame.height.toFloat() / size.height
+        val k = if (filled) maxOf(a, b) else minOf(a, b)
+        video.layoutParams = FrameLayout.LayoutParams((size.width * k).toInt(), (size.height * k).toInt(), Gravity.CENTER)
+    }
     private var listening = false
     private var loudness = 1f
     private fun sound() { player?.volume = if (listening) loudness else 0f }
@@ -52,6 +63,15 @@ class CameraActivity : AppCompatActivity() {
         }
         row("◀" to { move("left") }, "▲" to { move("up") }, "▼" to { move("down") }, "▶" to { move("right") })
         row("▶ Thử mẫu xoay" to { tryPattern() }, "⏹ Dừng thử" to { Patrol.stopTest() })
+        fun full(on: Boolean) {
+            filled = on
+            for (i in 0 until root.childCount) root.getChildAt(i).let {
+                if (it !== frame) it.visibility = if (on) android.view.View.GONE else android.view.View.VISIBLE
+            }
+            frame.post { fit() }
+        }
+        video.setOnClickListener { if (filled) full(false) }
+        row("⛶ Tràn màn (chạm hình để thoát)" to { full(true) })
         row("Kết nối lại" to { play() }, "Gửi log" to { share() })
         row("🎵 Nhạc 4s" to { Sounds.play(this, org.json.JSONObject().put("say", Sounds.MUSIC)) }, "⏰ Lịch phát tiếng" to { soundList() }, "🧠 Phát hiện" to { detectDialog() })
         root.addView(SpotsPanel(this) { url })
@@ -171,16 +191,19 @@ class CameraActivity : AppCompatActivity() {
 
     private fun soundList() {
         val a = Sounds.load(this)
-        val names = Array(a.length()) { a.getJSONObject(it).optString("name") } + arrayOf("+ Thêm lời đọc", "+ Thêm nhạc", "+ Kịch bản cảnh báo", "● Ghi âm lời nói")
-        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Lịch phát tiếng").setItems(names) { _, i ->
-            when (i) {
-                a.length() -> edit(-1, org.json.JSONObject().put("name", "Lời nhắc").put("say", "Xin chào"))
-                a.length() + 1 -> startActivityForResult(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("audio/*"), 2)
-                a.length() + 2 -> addScript()
-                a.length() + 3 -> record()
-                else -> edit(i, a.getJSONObject(i))
-            }
-        }.show()
+        val names = (0 until a.length()).map { a.getJSONObject(it).optString("name") +
+            if (a.getJSONObject(it).optBoolean("on", true)) "" else " (tắt)" }
+        ListManager.show(this, "Lịch phát tiếng", names, { i -> edit(i, a.getJSONObject(i)) }, { order ->
+            val next = org.json.JSONArray()
+            order.forEach { next.put(a.getJSONObject(it)) }
+            Sounds.save(this, next)
+            RecordService.sync(this)
+            soundList()
+        }, listOf(
+            "+ Thêm lời đọc" to { edit(-1, org.json.JSONObject().put("name", "Lời nhắc").put("say", "Xin chào")) },
+            "+ Thêm nhạc" to { startActivityForResult(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("audio/*"), 2) },
+            "+ Kịch bản cảnh báo" to { addScript() },
+            "● Ghi âm lời nói" to { record() }))
     }
 
     private fun edit(i: Int, s: org.json.JSONObject) {
@@ -285,10 +308,7 @@ class CameraActivity : AppCompatActivity() {
                 override fun onPlaybackStateChanged(state: Int) = Logger.add("VIEW", "trạng thái $state")
                 override fun onVideoSizeChanged(size: VideoSize) {
                     Logger.add("VIEW", "cỡ hình ${size.width}x${size.height}")
-                    if (size.width == 0 || frame.width == 0) return
-                    val k = minOf(frame.width.toFloat() / size.width, frame.height.toFloat() / size.height)
-                    video.layoutParams = FrameLayout.LayoutParams(
-                        (size.width * k).toInt(), (size.height * k).toInt(), Gravity.CENTER)
+                    fit()
                 }
                 override fun onRenderedFirstFrame() {
                     Logger.add("VIEW", "đã lên hình")

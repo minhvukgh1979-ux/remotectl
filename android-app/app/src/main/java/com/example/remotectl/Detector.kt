@@ -212,7 +212,7 @@ object Detector {
         missedAt = now
         target = pick.first to pick.second
         if (++streak < 2) return // thấy hai lần liền mới xoay, đỡ xoay vì nhận nhầm
-        if (System.currentTimeMillis() - Ptz.manualAt < 30_000 || now - followedAt < 1500) return
+        if (System.currentTimeMillis() - Ptz.manualAt < 30_000 || now - followedAt < 800) return
         val x = pick.first - 0.5f
         val y = pick.second - 0.5f
         var dir = when {

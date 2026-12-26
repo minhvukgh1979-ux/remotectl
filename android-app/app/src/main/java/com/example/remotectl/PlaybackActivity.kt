@@ -58,6 +58,19 @@ class PlaybackActivity : AppCompatActivity() {
         line = Timeline(this)
         root.addView(line, LinearLayout.LayoutParams(-1, 90))
         text("0h                 6h                 12h                 18h                 24h")
+        root.addView(android.widget.Button(this).apply {
+            text = "☑ Chọn video để xóa"
+            setOnClickListener {
+                val shown = day
+                ListManager.show(this@PlaybackActivity, "Video trong ngày",
+                    shown.map { "${time(it)}   ·   ${it.length() / (1 shl 20)} MB" }, { i -> play(i) },
+                    { keep ->
+                        player.stop()
+                        shown.forEachIndexed { i, f -> if (i !in keep) f.delete() }
+                        recreate()
+                    }, sortable = false)
+            }
+        })
         val list = ListView(this)
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)

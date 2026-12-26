@@ -228,6 +228,12 @@ object HostServer {
                     else if (msg.optString("action") == "screen") app?.let { c -> send(Panel.screen(c, msg)) }
                     else if (msg.optString("action") == "loc") app?.let { c -> Panel.location(c) { s -> send(s) } }
                     else if (msg.optString("action") == "rec") app?.let { c ->
+                        msg.optJSONArray("del")?.let { names ->
+                            val wanted = (0 until names.length()).map { names.optString(it) }.toSet()
+                            // chỉ xóa file nằm trong danh sách đã ghi xong
+                            val gone = Recorder.files(c).filter { it.name in wanted }.count { it.delete() }
+                            Logger.add("REC", "xóa $gone video theo yêu cầu từ web")
+                        }
                         if (msg.has("on")) RecordService.set(c, msg.optBoolean("on"))
                         if (msg.has("card") && (!msg.optBoolean("card") || Recorder.card(c) != null))
                             Recorder.setCard(c, msg.optBoolean("card"))

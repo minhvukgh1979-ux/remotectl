@@ -85,7 +85,7 @@ class SpotsPanel(private val a: Activity, private val url: () -> String) : Linea
             AlertDialog.Builder(a).setTitle("Đặt hướng đang nhìn làm mặc định?")
                 .setPositiveButton("Đặt") { _, _ -> send("setdef") }.setNegativeButton("Hủy", null).show()
         }
-        if (list.length() > 0) chip("☰ Lộ trình") { routeDialog() }
+        if (list.length() > 0) chip("☰ Quản lý vị trí") { manage() }
         if (s.optBoolean("tour")) chip("⏹ Dừng tuần") { send("stop") }
         else chip("▶ Đi tuần") {
             val secs = intArrayOf(10, 20, 60, 300)
@@ -93,6 +93,14 @@ class SpotsPanel(private val a: Activity, private val url: () -> String) : Linea
                 .setItems(secs.map { "$it giây" }.toTypedArray()) { _, k -> send("tour") { put("wait", secs[k]) } }.show()
         }
         chip(s.optString("msg").ifEmpty { "Bấm Về gốc trước khi lưu" }) {}
+    }
+
+    private fun manage() {
+        val list = s.getJSONArray("list")
+        val names = (0 until list.length()).map { list.getJSONObject(it).getString("name") }
+        ListManager.show(a, "Vị trí (chạm tên để quay tới)", names, { i -> send("go") { put("i", i) } },
+            { order -> send("arrange") { put("order", org.json.JSONArray(order)) } },
+            listOf("Thứ tự đi tuần và số giây dừng" to { routeDialog() }))
     }
 
     private fun routeDialog() {

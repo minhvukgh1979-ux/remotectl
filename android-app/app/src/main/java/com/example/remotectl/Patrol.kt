@@ -16,7 +16,7 @@ object Patrol {
         '←' -> "left"; '→' -> "right"; '↑' -> "up"; else -> "down"
     }
 
-    /** Chạy thử một lượt, mỗi bước cách 3 giây. Được gọi cả khi đang tắt ghi. */
+    /** Chạy thử một lượt, mỗi bước cách 1,2 giây. Được gọi cả khi đang tắt ghi. */
     fun test(url: String, steps: String, note: (String) -> Unit) {
         Spots.stop()
         main.post {
@@ -38,7 +38,7 @@ object Patrol {
                     Ptz.move(url, dir(arrow), true) { error ->
                         main.post { if (trial === self) { trial = null; note(error) } }
                     }
-                    main.postDelayed(self, 3000)
+                    main.postDelayed(self, 1200)
                 }
             }
             trial = run

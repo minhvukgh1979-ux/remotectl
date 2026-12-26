@@ -11,7 +11,9 @@ import java.util.concurrent.Executors
 object Ptz {
     private val queue = Executors.newSingleThreadExecutor()
 
+    private var cached: Pair<String, Triple<(String, String) -> String, String, String>>? = null
     @Volatile var manualAt = 0L
+    @Volatile var stepMs = 400L // mô-tơ chạy bao lâu cho một nấc
     @Volatile var movedAt = 0L
 
     fun move(rtsp: String, dir: String, auto: Boolean = false, note: (String) -> Unit) {
@@ -29,38 +31,61 @@ object Ptz {
         }
         queue.execute {
             try {
-                val uri = Uri.parse(rtsp)
-                val info = uri.userInfo.orEmpty()
-                val user = info.substringBefore(':')
-                val pass = info.substringAfter(':', "")
-                val base = "http://${uri.host}:5000"
-                fun call(path: String, body: String) = post(base + path, user, pass, body)
-
-                val caps = call("/onvif/device_service",
-                    "<GetCapabilities xmlns=\"http://www.onvif.org/ver10/device/wsdl\"><Category>All</Category></GetCapabilities>")
-                // chỉ lấy đường dẫn, giữ nguyên IP đã nhập
-                fun path(service: String) = Regex("<(?:\\w+:)?$service[ >].*?XAddr>([^<]+)<", RegexOption.DOT_MATCHES_ALL)
-                    .find(caps)?.groupValues?.get(1)?.let { URL(it.trim()).path }
-                val media = path("Media") ?: error("không thấy dịch vụ Media")
-                val ptz = path("PTZ") ?: error("camera không báo hỗ trợ xoay")
-                val profiles = call(media, "<GetProfiles xmlns=\"http://www.onvif.org/ver10/media/wsdl\"/>")
-                val token = Regex("Profiles[^>]*\\stoken=\"([^\"]+)\"").find(profiles)?.groupValues?.get(1)
-                    ?: error("không thấy profile")
-
+                // nhớ phiên để mỗi nấc khỏi hỏi lại camera
+                val (call, ptz, token) = cached?.takeIf { it.first == rtsp }?.second
+                    ?: session(rtsp).also { cached = rtsp to it }
                 val ns = "xmlns=\"http://www.onvif.org/ver20/ptz/wsdl\""
+                val began = System.currentTimeMillis()
                 call(ptz, "<ContinuousMove $ns><ProfileToken>$token</ProfileToken><Velocity>" +
                     "<PanTilt x=\"$x\" y=\"$y\" xmlns=\"http://www.onvif.org/ver10/schema\"/></Velocity></ContinuousMove>")
-                Thread.sleep(400)
+                val started = System.currentTimeMillis()
+                Thread.sleep(stepMs)
                 Logger.add("PTZ", "camera nhận lệnh $dir")
-                Spots.moved(dir)
                 movedAt = System.currentTimeMillis()
                 // lệnh dừng mà hỏng thì camera quay mãi, nên thử lại một lần
                 val halt = "<Stop $ns><ProfileToken>$token</ProfileToken><PanTilt>true</PanTilt></Stop>"
                 runCatching { call(ptz, halt) }.getOrElse { call(ptz, halt) }
+                val ended = System.currentTimeMillis()
+                Spots.moved(dir, "${if (auto) "tự" else "tay"}, gửi lệnh ${started - began}ms, mô-tơ chạy ${ended - started}ms")
             } catch (e: Exception) {
+                cached = null
                 Logger.add("PTZ", e.message ?: e.javaClass.simpleName)
+                Spots.log("LỖI $dir: ${e.message}")
                 runCatching { note("Không xoay được: ${e.message}") }
             }
+        }
+    }
+
+    private fun session(rtsp: String): Triple<(String, String) -> String, String, String> {
+        val uri = Uri.parse(rtsp)
+        val info = uri.userInfo.orEmpty()
+        val user = info.substringBefore(':')
+        val pass = info.substringAfter(':', "")
+        val base = "http://${uri.host}:5000"
+        fun call(path: String, body: String) = post(base + path, user, pass, body)
+
+        val caps = call("/onvif/device_service",
+            "<GetCapabilities xmlns=\"http://www.onvif.org/ver10/device/wsdl\"><Category>All</Category></GetCapabilities>")
+        // chỉ lấy đường dẫn, giữ nguyên IP đã nhập
+        fun path(service: String) = Regex("<(?:\\w+:)?$service[ >].*?XAddr>([^<]+)<", RegexOption.DOT_MATCHES_ALL)
+            .find(caps)?.groupValues?.get(1)?.let { URL(it.trim()).path }
+        val media = path("Media") ?: error("không thấy dịch vụ Media")
+        val ptz = path("PTZ") ?: error("camera không báo hỗ trợ xoay")
+        val profiles = call(media, "<GetProfiles xmlns=\"http://www.onvif.org/ver10/media/wsdl\"/>")
+        val token = Regex("Profiles[^>]*\\stoken=\"([^\"]+)\"").find(profiles)?.groupValues?.get(1)
+            ?: error("không thấy profile")
+        return Triple(::call, ptz, token)
+    }
+
+    /** Hỏi camera có báo được góc thật hoặc lưu vị trí sẵn không, ghi vào nhật ký. */
+    fun probe(rtsp: String, out: (String) -> Unit) = queue.execute {
+        try {
+            val (call, ptz, token) = session(rtsp)
+            for (name in listOf("GetStatus", "GetPresets")) out("$name: " + runCatching {
+                call(ptz, "<$name xmlns=\"http://www.onvif.org/ver20/ptz/wsdl\"><ProfileToken>$token</ProfileToken></$name>").take(2000)
+            }.getOrElse { it.message.orEmpty() })
+        } catch (e: Exception) {
+            out("Không hỏi được: ${e.message}")
         }
     }
 
