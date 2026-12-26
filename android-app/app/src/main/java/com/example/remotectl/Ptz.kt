@@ -44,7 +44,10 @@ object Ptz {
                 movedAt = System.currentTimeMillis()
                 // lệnh dừng mà hỏng thì camera quay mãi, nên thử lại một lần
                 val halt = "<Stop $ns><ProfileToken>$token</ProfileToken><PanTilt>true</PanTilt></Stop>"
-                runCatching { call(ptz, halt) }.getOrElse { call(ptz, halt) }
+                // Có camera (Yoosee) tự dừng sau một nấc và ngắt kết nối khi nhận Stop:
+                // lệnh xoay đã xong nên không coi là lỗi, nếu không Về gốc và đi vị trí bị bỏ giữa chừng
+                runCatching { call(ptz, halt) }.recoverCatching { call(ptz, halt) }
+                    .onFailure { Logger.add("PTZ", "camera không nhận lệnh dừng (bỏ qua): ${it.message}") }
                 val ended = System.currentTimeMillis()
                 Spots.moved(dir, "${if (auto) "tự" else "tay"}, gửi lệnh ${started - began}ms, mô-tơ chạy ${ended - started}ms")
             } catch (e: Exception) {
