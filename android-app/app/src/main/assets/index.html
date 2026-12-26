@@ -921,3 +921,22 @@ setInterval(()=>{if(!document.hidden)cmd({action:'notifs'})},4000);
 cmd({action:'notifs'});
 })();
 </script>
+<style>
+/* co giãn theo mọi cỡ màn hình */
+*{box-sizing:border-box}
+section,details.skin,#lcol,#lcol+div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+button,select,input,textarea,label,img,video,canvas,svg{max-width:100%}
+input[type=file]{width:100%;min-width:0}
+.tools{flex-wrap:wrap;justify-content:center}
+#app>nav{top:0}
+@media(min-width:1000px){#app{max-width:min(1400px,100%)!important;width:100%}#lcol{top:var(--navh,56px);max-height:calc(100vh - var(--navh,56px) - 14px)}}
+</style>
+<script>
+(()=>{
+// nút chụp ảnh nằm ngoài khung hình để không bị co theo "Cỡ hình" và không chen cạnh hình
+const s=document.getElementById('s'),viewer=s.closest('.viewer'),snap=[...document.querySelectorAll('button')].find(b=>b.textContent==='📸 Chụp ảnh');
+if(viewer&&snap)viewer.after(snap);
+const nav=document.querySelector('#app>nav'),fit=()=>{if(nav.offsetHeight)document.documentElement.style.setProperty('--navh',nav.offsetHeight+4+'px')};
+if(window.ResizeObserver)new ResizeObserver(fit).observe(nav);
+})();
+</script>
