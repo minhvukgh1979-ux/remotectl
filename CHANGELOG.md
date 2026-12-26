@@ -1,3 +1,8 @@
+## Chọn thời gian tùy ý, xem lại đúng lúc
+- Ô nhập số + giây/phút/giờ cho các phần chọn thời lượng (web và app).
+- Bấm mốc phát hiện phát từ 8 giây trước lúc phát hiện.
+- Mốc dòng thời gian được lưu tối đa mỗi 30 giây, không phụ thuộc thời gian nghỉ báo.
+
 - Web co giãn theo cỡ màn hình: hết tràn ngang trên điện thoại, nút Chụp ảnh nằm dưới hình.
 - Link công khai: kiểm tra vào được rồi mới gửi; bị lỗi thì tự tạo link mới.
 - Sửa web: bấm sang tab Camera bị tự nhảy về Điều khiển máy; danh sách tin nhắn tới không hiện.

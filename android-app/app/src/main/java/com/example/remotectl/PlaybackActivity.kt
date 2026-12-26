@@ -96,7 +96,7 @@ class PlaybackActivity : AppCompatActivity() {
         })
     }
 
-    private fun play(i: Int) { player.seekTo(i, 0); player.prepare(); player.play(); show() }
+    private fun play(i: Int, at: Long = 0) { player.seekTo(i, at * 1000); player.prepare(); player.play(); show() }
 
     private fun show() {
         val f = day.getOrNull(player.currentMediaItemIndex) ?: return
@@ -142,9 +142,16 @@ class PlaybackActivity : AppCompatActivity() {
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
             if (e.action == MotionEvent.ACTION_UP) {
-                val at = e.x / width * 86400
+                var at = e.x / width * 86400
+                // chạm gần vạch đỏ thì lùi 8 giây trước lúc phát hiện
+                val f = SimpleDateFormat("yyyy-MM-dd HHmmss", Locale.US)
+                val date = day.firstOrNull()?.name?.take(10).orEmpty()
+                Detector.events(context).map { f.format(java.util.Date(it.first)) }.filter { it.startsWith(date) }
+                    .map { it.substring(11).let { t -> t.take(2).toInt() * 3600 + t.substring(2, 4).toInt() * 60 + t.takeLast(2).toInt() } }
+                    .minByOrNull { kotlin.math.abs(it - at) }
+                    ?.let { if (kotlin.math.abs(it - at) < 900) at = it - 8f }
                 val i = day.indexOfLast { sec(it) <= at }
-                if (i >= 0) play(i)
+                if (i >= 0) play(i, (at - sec(day[i])).toLong().coerceIn(0L, maxOf(0L, Recorder.length(day[i]) - 1L)))
             }
             return true
         }

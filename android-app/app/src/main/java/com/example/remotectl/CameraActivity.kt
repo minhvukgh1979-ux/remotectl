@@ -221,12 +221,14 @@ class CameraActivity : AppCompatActivity() {
         }
         val name = field("Tên", s.optString("name"))
         val say = if (s.optString("file").isEmpty()) field("Chữ cần đọc", s.optString("say")) else null
-        val every = field("Lặp mỗi (phút)", s.optInt("every", 60).toString())
+        box.addView(android.widget.TextView(this).apply { text = "Lặp mỗi" })
+        val every = Duration(this, Math.round(s.optDouble("every", 60.0) * 60).toInt(), 10, 86400)
+        box.addView(every)
         val from = field("Từ giờ (0-23)", s.optInt("from", 6).toString())
         val to = field("Đến giờ (1-24)", s.optInt("to", 22).toString())
         val on = android.widget.CheckBox(this).apply { text = "Bật"; isChecked = s.optBoolean("on", true) }
         box.addView(on)
-        fun read() = s.put("name", name.text.toString()).put("every", every.text.toString().toIntOrNull() ?: 60)
+        fun read() = s.put("name", name.text.toString()).put("every", every.value() / 60.0)
             .put("from", from.text.toString().toIntOrNull() ?: 6).put("to", to.text.toString().toIntOrNull() ?: 22)
             .put("on", on.isChecked).also { o -> say?.let { o.put("say", it.text.toString()) } }
         fun store(delete: Boolean) {
@@ -283,7 +285,10 @@ class CameraActivity : AppCompatActivity() {
         check("mark", "Đánh dấu dòng thời gian"); check("notify", "Gửi thông báo"); check("say", "Phát lời nhắc")
         val words = android.widget.EditText(this).apply { setText(s.getString("text")) }
         box.addView(words)
-        pick("cool", "Nghỉ giữa hai lần báo", listOf(30, 60, 300, 600), listOf("30 giây", "1 phút", "5 phút", "10 phút"))
+        note("Nghỉ giữa hai lần báo")
+        val cool = Duration(this, s.getInt("cool"), 5, 86400)
+        box.addView(cool)
+        read.add { s.put("cool", cool.value()) }
         check("hot", "Tạm nghỉ khi máy nóng")
         pick("temp", "Nhiệt độ pin giới hạn", listOf(38, 40, 42, 45), listOf("38°C", "40°C", "42°C", "45°C"))
         androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Phát hiện đối tượng")

@@ -71,7 +71,7 @@ object Scenarios {
             val m = source.optJSONObject(i) ?: continue
             val wait = m.optInt("wait", 30)
             moves.put(pattern(m.optString("name").take(30).ifBlank { "Mẫu ${i + 1}" },
-                if (wait in WAITS) wait else 30, m.optString("steps").filter { it in "←→↑↓" }.take(MAX_STEPS)))
+                wait.coerceIn(5, 86400), m.optString("steps").filter { it in "←→↑↓" }.take(MAX_STEPS)))
         }
         val list = JSONArray()
         for (i in 0 until minOf(input.length(), 10)) {
@@ -79,7 +79,7 @@ object Scenarios {
             val min = s.optInt("min", 10)
             list.put(item(s.optString("name").take(30).ifBlank { "Kịch bản ${i + 1}" },
                 time(s.optString("from")) ?: "00:00", time(s.optString("to")) ?: "00:00",
-                if (min in MINUTES) min else 10, s.optBoolean("rec", true), s.optInt("move", -1).let { if (it in 0 until moves.length()) it else -1 }))
+                min.coerceIn(1, 60), s.optBoolean("rec", true), s.optInt("move", -1).let { if (it in 0 until moves.length()) it else -1 }))
         }
         val sel = o.optInt("sel", -1).let { if (it in 0 until list.length()) it else -1 }
         prefs(c).edit().putString("scen", JSONObject().put("sel", sel).put("list", list).put("moves", moves).toString()).commit()
@@ -191,9 +191,8 @@ object Scenarios {
         val name = field("Tên", s.getString("name"))
         val from = field("Từ giờ (ví dụ 06:00)", s.getString("from"))
         val to = field("Đến giờ (trùng giờ đầu là cả ngày)", s.getString("to"))
-        val min = Spinner(c)
-        min.adapter = ArrayAdapter(c, android.R.layout.simple_spinner_dropdown_item, MINUTES.map { "Mỗi đoạn $it phút" })
-        min.setSelection(MINUTES.indexOf(s.getInt("min")).coerceAtLeast(0))
+        val min = Duration(c, s.getInt("min") * 60, 60, 3600)
+        box.addView(TextView(c).apply { text = "Mỗi đoạn dài" })
         box.addView(min)
         val rec = CheckBox(c).apply { text = "Ghi trong khung giờ này"; isChecked = s.getBoolean("rec") }
         box.addView(rec)
@@ -208,7 +207,7 @@ object Scenarios {
             val list = o.getJSONArray("list")
             if (delete) { list.remove(index); o.put("sel", -1) }
             else list.put(index, item(name.text.toString(), from.text.toString(), to.text.toString(),
-                MINUTES[min.selectedItemPosition], rec.isChecked, turn.selectedItemPosition - 1))
+                min.value() / 60, rec.isChecked, turn.selectedItemPosition - 1))
             if (select) o.put("sel", index)
             save(c, o)
             scenList(c)
@@ -223,9 +222,8 @@ object Scenarios {
     private fun editMove(c: Context, index: Int, m: JSONObject) {
         val box = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
         val name = EditText(c).apply { setText(m.getString("name")); box.addView(this) }
-        val wait = Spinner(c)
-        wait.adapter = ArrayAdapter(c, android.R.layout.simple_spinner_dropdown_item, WAITS.map { "Mỗi bước cách $it giây" })
-        wait.setSelection(WAITS.indexOf(m.getInt("wait")).coerceAtLeast(0))
+        val wait = Duration(c, m.getInt("wait"), 5, 86400)
+        box.addView(TextView(c).apply { text = "Mỗi bước cách" })
         box.addView(wait)
         val steps = TextView(c).apply { text = m.getString("steps"); textSize = 24f; box.addView(this) }
         val row = LinearLayout(c)
@@ -247,7 +245,7 @@ object Scenarios {
             .setPositiveButton("Lưu") { _, _ ->
                 val o = load(c)
                 o.getJSONArray("moves").put(index, pattern(name.text.toString(),
-                    WAITS[wait.selectedItemPosition], steps.text.toString()))
+                    wait.value(), steps.text.toString()))
                 save(c, o)
                 moveList(c)
             }

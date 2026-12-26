@@ -121,7 +121,7 @@ object Spots {
             "set" -> spots.optJSONObject(i)?.let {
                 stop()
                 it.put("ord", m.optInt("ord", it.optInt("ord")).coerceIn(0, 10))
-                it.put("sec", m.optInt("sec", it.optInt("sec", wait)).coerceIn(5, 600))
+                it.put("sec", m.optInt("sec", it.optInt("sec", wait)).coerceIn(5, 86400))
                 save(c); msg = "Đã lưu lộ trình"
             }
             "setdef" -> if (!known || homing > 0) msg = "Bấm Về gốc và chờ xong rồi mới đặt" else {
@@ -138,7 +138,7 @@ object Spots {
                 }
             }
             "tour" -> if (route().size < 2) msg = "Lộ trình cần ít nhất 2 vị trí" else {
-                stop(); wait = m.optInt("wait", wait).coerceIn(5, 600); save(c)
+                stop(); wait = m.optInt("wait", wait).coerceIn(5, 86400); save(c)
                 tour = true; turn = 0; home(); target = route()[0]; msg = "Đang đi tuần"; run()
             }
             "range" -> { stop(); w = m.optInt("w", w).coerceIn(1, 40); h = m.optInt("h", h).coerceIn(1, 18); known = false; save(c) }

@@ -40,7 +40,7 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <section><div id="ptz" hidden><button data-p="left" aria-label="Xoay trái">◀</button><button data-p="up" aria-label="Xoay lên">▲</button><button data-p="down" aria-label="Xoay xuống">▼</button><button data-p="right" aria-label="Xoay phải">▶</button></div><button id="rec">⏺ Ghi video về máy tính</button></section>
 <section><h3>Vị trí và đi tuần</h3><svg id="map" viewBox="0 0 320 110" style="width:100%;max-width:480px;background:#20242a;border-radius:6px"></svg><div id="spl"></div>
 <p><input id="spn" size="14" maxlength="20" placeholder="Cửa chính, Tivi..." aria-label="Tên vị trí"><button id="spadd">＋ Lưu chỗ này</button><label>Mỗi nấc <select id="stepms"><option value="200">rất ngắn</option><option value="400">thường</option><option value="800">dài gấp 2</option><option value="1200">dài gấp 3</option></select></label><label>Nghỉ giữa 2 nấc: <span id="gapv"></span> giây <input type="range" id="gap" min="0" max="2000" step="100"></label><button data-sp="count0">Đếm từ đây</button><span id="spcount"></span><button data-sp="probe">Hỏi camera</button><button data-sp="log">📜 Tải nhật ký di chuyển</button><button data-sp="home">Về gốc</button><button data-sp="def">★ Về mặc định</button><button id="spdef">☆ Đặt chỗ này làm mặc định</button></p>
-<p>Chọn thứ tự cho từng vị trí ở trên. Giây mặc định <select id="spw"><option>10</option><option selected>20</option><option>60</option><option>300</option></select> giây <button id="sptour">▶ Đi tuần</button><button data-sp="stop">⏹ Dừng</button></p><p id="spm"></p></section>
+<p>Chọn thứ tự cho từng vị trí ở trên. Giây mặc định <span id="spw"></span> giây <button id="sptour">▶ Đi tuần</button><button data-sp="stop">⏹ Dừng</button></p><p id="spm"></p></section>
 <section><h3>Phát hiện đối tượng</h3><p id="dst"></p><div id="det"></div><button id="dsave">Lưu cài đặt phát hiện</button><button id="rst">↺ Khôi phục mặc định</button></section>
 <section><h3>Âm thanh</h3><button id="music">🎵 Phát nhạc 4s ra loa camera</button><button id="hear">🔇 Đang tắt tiếng camera</button><label>Âm lượng <input type="range" id="vol" min="0" max="300" value="100"></label><button id="mic">🎤 Bật mic nói</button><button id="ptt" style="display:block;width:100%;min-height:64px;margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">🎙 Giữ để nói ra loa camera</button><p>“Bật mic nói” phát ra loa điện thoại. Nút giữ phát ra loa camera.</p></section>
 <section><h3>Lịch phát tiếng</h3><div id="snd"></div><button id="sndadd">+ Thêm lời đọc</button><select id="scr" aria-label="Kịch bản nói"><option value="">+ Kịch bản cảnh báo</option></select><label>📁 Chọn tệp nhạc <input type="file" id="sfile" accept="audio/*"></label><button id="srec">● Ghi âm</button><button id="sndsave">Lưu lịch</button><p>Thêm tệp nhạc trên app điện thoại.</p></section>
@@ -52,7 +52,7 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 </div>
 <div class="pc">
 <section><button data-k="back">◀ Back</button><button data-k="home">● Home</button><button data-k="recents">■ Đa nhiệm</button></section>
-<section><h3>Màn hình</h3><label>Độ sáng <input id="bri" type="range" min="1" max="255"></label><br><label>Tự tắt sau <select id="off"><option value="30000">30 giây</option><option value="60000">1 phút</option><option value="300000">5 phút</option><option value="1800000">30 phút</option><option value="0">Không bao giờ</option></select></label><button id="wake">🔓 Đánh thức và vuốt mở</button></section>
+<section><h3>Màn hình</h3><label>Độ sáng <input id="bri" type="range" min="1" max="255"></label><br><label>Tự tắt sau <span id="off"></span></label> (0 = không bao giờ)<button id="wake">🔓 Đánh thức và vuốt mở</button></section>
 <section><h3>Vị trí</h3><button id="loc">📍 Xem vị trí trên bản đồ</button><p id="locinfo"></p><iframe id="map" title="Bản đồ" hidden style="width:100%;height:300px;border:0"></iframe></section>
 <section><h3>Chữ và bộ nhớ tạm</h3><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button><label><input id="live" type="checkbox"> Gõ trực tiếp</label><br><textarea id="clip" rows="3" style="width:90%" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea><br><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></section>
 <section><h3>Messenger</h3><select id="mwho" aria-label="Người nhận"></select><button id="mdel">🗑 Xóa người này</button><br><label><input type="checkbox" id="mreply"> 📨 Người này nhắn tin tới thì tự trả lời link+mật khẩu</label><p id="mreplyst"></p><label><input type="checkbox" id="mself"> 📌 Link đổi thì tự gửi vào chat của người đang chọn (chọn chính bạn)</label><p id="mselfst"></p><textarea id="mtext" rows="3" style="width:90%" placeholder="Nội dung tin nhắn"></textarea><br><button id="msend">📨 Gửi</button><p id="mstat" role="status"></p>
@@ -206,19 +206,18 @@ function showSpots(m){
   if(key!==spKey){spKey=key;$('spl').replaceChildren(...m.list.flatMap((p,i)=>{const go=document.createElement('button'),x=document.createElement('button');
     go.textContent=p.name;go.onclick=()=>sp('go',{i});x.textContent='✕';x.setAttribute('aria-label','Xóa '+p.name);
     x.onclick=()=>confirm('Xóa vị trí '+p.name+'?')&&sp('del',{i});
-    const ord=document.createElement('select'),sec=document.createElement('input'),row=document.createElement('div');
+    const ord=document.createElement('select'),row=document.createElement('div');
     ord.add(new Option('Không chọn',0));for(let n=1;n<=10;n++)ord.add(new Option('Thứ '+n,n));ord.value=p.ord||0;
     ord.setAttribute('aria-label','Thứ tự của '+p.name);ord.onchange=()=>sp('set',{i,ord:+ord.value});
-    sec.type='number';sec.min=5;sec.max=600;sec.step=5;sec.value=p.sec||+$('spw').value;sec.style.width='5em';
-    sec.setAttribute('aria-label','Số giây dừng ở '+p.name);sec.onchange=()=>sp('set',{i,sec:+sec.value});
-    const step=(t,d)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{sec.value=Math.max(5,Math.min(600,+sec.value+d));sec.onchange()};return b};
-    row.append(go,ord,step('−',-5),sec,step('+',5),' giây',x);return [row]}))}
+    const sec=dur(p.sec||spwv,5,86400,v=>sp('set',{i,sec:v}));sec.title='Thời gian dừng ở '+p.name;
+    row.append(go,ord,'dừng ',sec,x);return [row]}))}
   $('spm').textContent=m.msg||'Bấm Về gốc, dùng nút mũi tên xoay tới chỗ cần, đặt tên rồi lưu';
 }
 setInterval(()=>cam&&sp('get'),1000);
 $('spadd').onclick=()=>{sp('add',{name:$('spn').value});$('spn').value=''};
 $('spdef').onclick=()=>confirm('Đặt hướng camera đang nhìn làm mặc định?')&&sp('setdef');
-$('sptour').onclick=()=>sp('tour',{wait:+$('spw').value});
+let spwv=20;$('spw').append(dur(20,5,86400,v=>spwv=v));
+$('sptour').onclick=()=>sp('tour',{wait:spwv});
 $('stepms').onchange=()=>sp('step',{ms:+$('stepms').value});
 $('gap').oninput=()=>$('gapv').textContent=$('gap').value/1000;
 $('gap').onchange=()=>{sp('gap',{ms:+$('gap').value});$('gap').blur()};
@@ -290,7 +289,7 @@ function draw24(){
     const len=rs.lens[rs.files.indexOf(f)];
     e.style.left=sec(f)/864+'%';e.style.width=Math.max(.3,len/864)+'%';
     e.title=f.slice(11,19).replace(/-/g,':');if(f===playing)e.className='sel';
-    e.onclick=()=>{$('htime').value=f;play(f)};return e}));
+    e.onclick=ev=>{const r=$('tl').getBoundingClientRect();$('htime').value=f;play(f,Math.max(0,Math.min(len-1,(ev.clientX-r.left)/r.width*86400-sec(f))))};return e}));
   drawList();
 }
 const picked=new Set();
@@ -329,7 +328,7 @@ function storage(){
     const bar=document.createElement('b');bar.style.width=n/max*40+'%';row.append(vnDay(d),bar,GB(n));
     row.onclick=()=>{$('hday').value=d;times();draw24()};return row}));
 }
-function play(f){if(!f)return;playing=f;$('hvid').src='/rec/'+f+'?k='+rs.key;
+function play(f,at=0){if(!f)return;playing=f;$('hvid').src='/rec/'+f+'?k='+rs.key+(at>0?'#t='+Math.floor(at):'');if(at>0)$('hvid').play().catch(()=>{});
   $('now').textContent=`Đang xem: ${vnDay(f.slice(0,10))}, lúc ${f.slice(11,19).replace(/-/g,':')}`;draw24()}
 $('hon').onclick=()=>cmd({action:'rec',on:!rs.on});
 $('hsd').onclick=()=>cmd({action:'rec',card:!rs.card});
@@ -349,7 +348,7 @@ function drawScen(){
       el.oninput=()=>{s[key]=key==='min'?+el.value:el[prop];dirty=true};row.append(el);return el};
     const input=type=>Object.assign(document.createElement('input'),{type});
     add(input('text'),'name').size=12;add(input('time'),'from');add(input('time'),'to');
-    const m=document.createElement('select');m.append(...[2,5,10,30].map(n=>new Option(n+' phút',n)));add(m,'min');
+    row.append('Mỗi đoạn ',dur(s.min*60,60,3600,v=>{s.min=Math.round(v/60);dirty=true}));
     const l=document.createElement('label');l.append(add(input('checkbox'),'rec','checked'),' Ghi');row.append(l);
     const x=document.createElement('button');x.textContent='Xóa';
     x.onclick=()=>{scen.list.splice(i,1);scen.sel=-1;dirty=true;drawScen()};row.append(x);
@@ -358,10 +357,9 @@ function drawScen(){
     mv.onchange=()=>{s.move=+mv.value;dirty=true};row.insertBefore(mv,x);return row}));
   $('mv').replaceChildren(...scen.moves.map((m,i)=>{const row=document.createElement('p');
     const name=document.createElement('input');name.value=m.name;name.size=12;name.oninput=()=>{m.name=name.value;dirty=true};
-    const wait=document.createElement('select');wait.append(...[10,30,60,120,300,600].map(n=>new Option('cách '+n+' giây',n)));
-    wait.value=m.wait;wait.onchange=()=>{m.wait=+wait.value;dirty=true};
+    const wait=dur(m.wait,5,86400,v=>{m.wait=v;dirty=true});
     const steps=document.createElement('b');steps.style.wordBreak='break-all';steps.textContent=m.steps||'(chưa có bước)';
-    row.append(name,wait,document.createElement('br'),steps,document.createElement('br'));
+    row.append(name,' mỗi bước cách ',wait,document.createElement('br'),steps,document.createElement('br'));
     for(const a of ['←','↑','↓','→','⌫']){const k=document.createElement('button');k.textContent=a;
       k.onclick=()=>{m.steps=a==='⌫'?m.steps.slice(0,-1):(m.steps+a).slice(0,400);dirty=true;drawScen()};row.append(k)}
     const t=document.createElement('button');t.textContent='▶ Chạy thử';
@@ -405,9 +403,9 @@ document.querySelectorAll('section>h3').forEach(h=>{const k='shut:'+h.textConten
   let v=null;try{v=localStorage.getItem(k)}catch(e){}
   h.parentNode.classList.toggle('shut',v?v==='1':/Kịch bản|Mẫu|Dung lượng|Vị trí/.test(h.textContent));
   h.onclick=()=>{const on=h.parentNode.classList.toggle('shut');try{localStorage.setItem(k,on?'1':'0')}catch(e){}}});
-function showScreen(m){$('bri').value=m.brightness;$('off').value=m.timeout>=2147483647?'0':m.timeout;if(m.note)$('note').textContent=m.note}
+function showScreen(m){$('bri').value=m.brightness;if(!$('off').contains(document.activeElement))offBox.put(m.timeout>=2147483647?0:m.timeout/1000);if(m.note)$('note').textContent=m.note}
 $('bri').onchange=()=>cmd({action:'screen',brightness:+$('bri').value});
-$('off').onchange=()=>cmd({action:'screen',timeout:+$('off').value});
+const offBox=dur(60,0,86400,v=>cmd({action:'screen',timeout:v*1000}));$('off').append(offBox);
 $('wake').onclick=()=>{cmd({action:'screen',wake:true});setTimeout(()=>cmd({action:'swipe',x1:.5,y1:.85,x2:.5,y2:.2,ms:250}),900)};
 $('loc').onclick=()=>{$('locinfo').textContent='Đang hỏi máy...';cmd({action:'loc'})};
 function showLoc(m){
@@ -442,15 +440,22 @@ function zoomer(el,cls){
 }
 zoomer($('s'),'zm');zoomer($('hvid'),'');
 let cfg=null;
+function dur(v,min,max,set){
+  const s=document.createElement('span'),n=document.createElement('input'),u=document.createElement('select');
+  n.type='number';n.min=0;n.step='any';n.style.width='5em';u.add(new Option('giây',1));u.add(new Option('phút',60));u.add(new Option('giờ',3600));
+  s.put=x=>{u.value=x&&x%3600===0?3600:x&&x%60===0?60:1;n.value=x/u.value};s.put(v);
+  n.onchange=u.onchange=()=>{let x=Math.round(n.value*u.value);x=x?Math.min(max,Math.max(min,x)):min;s.put(x);set(x)};
+  s.append(n,u);return s}
 const fields=[['on','Bật phát hiện'],['ms','Tốc độ',[[2000,'1 hình / 2 giây'],[1000,'1 hình / giây'],[333,'3 hình / giây']]],
 ['motion','Dễ nhất: có gì chuyển động là báo'],['person','Người'],['pet','Chó mèo'],['car','Ô tô'],['moto','Xe máy'],['follow','Xoay camera bám theo'],['flip','Đảo chiều bám (nếu xoay ngược)'],['level','Độ nhạy',[[0,'Thấp'],[1,'Vừa'],[2,'Cao']]],
 ['from','Từ giờ'],['to','Đến giờ'],['mark','Đánh dấu dòng thời gian'],['notify','Gửi thông báo'],['say','Phát lời nhắc'],['text','Lời nhắc'],
-['cool','Nghỉ giữa hai lần báo',[[30,'30 giây'],[60,'1 phút'],[300,'5 phút'],[600,'10 phút']]],['hot','Tạm nghỉ khi máy nóng'],
+['cool','Nghỉ giữa hai lần báo'],['hot','Tạm nghỉ khi máy nóng'],
 ['temp','Nhiệt độ pin giới hạn',[[38,'38°C'],[40,'40°C'],[42,'42°C'],[45,'45°C']]]];
 function showDet(m){
   cfg=m.cfg;$('dst').textContent=m.status+(m.topic?'. Kênh ntfy: '+m.topic:'');
   $('det').replaceChildren(...fields.map(([k,label,opts])=>{
     const l=document.createElement('label');l.style.display='block';
+    if(k==='cool'){l.append(label+' ',dur(cfg.cool,5,86400,x=>cfg.cool=x));return l}
     const x=document.createElement(opts?'select':'input');
     if(opts){for(const[v,t]of opts)x.add(new Option(t,v));x.value=cfg[k]}
     else if(typeof cfg[k]==='boolean'){x.type='checkbox';x.checked=cfg[k]}
@@ -472,7 +477,7 @@ function showEv(){
   if(!rs.files.length){$('now').textContent='Chưa có video nào';$('hvid').removeAttribute('src');$('hvid').load()}
   $('ev').replaceChildren(...list.slice(-20).reverse().map(e=>{
     const b=document.createElement('button');b.textContent=e.n+' '+e.at.slice(11).replace(/-/g,':');
-    b.onclick=()=>{const f=rs.files.filter(f=>f.slice(0,19)<=e.at).sort().pop();if(f){play(f);$('now').textContent='Đoạn có '+e.n.toLowerCase()+' lúc '+e.at.slice(11).replace(/-/g,':')}};
+    b.onclick=()=>{const f=rs.files.filter(f=>f.slice(0,19)<=e.at).sort().pop();const at=f?sec(e.at.slice(0,19))-sec(f):0;if(f&&at<=rs.lens[rs.files.indexOf(f)]+5){$('htime').value=f;play(f,Math.max(0,at-8));$('now').textContent='Đoạn có '+e.n.toLowerCase()+' lúc '+e.at.slice(11).replace(/-/g,':')}else $('now').textContent='Lúc đó không có video ghi lại'};
     return b;
   }));
 }
@@ -562,7 +567,7 @@ function showSnd(){
     };
     add('Bật','on','checkbox',true);add('Tên','name','text','');
     if(!s.file)add('Đọc','say','text','');
-    add('Mỗi (phút)','every','number',60);add('Từ giờ','from','number',6);add('Đến','to','number',22);
+    row.append(' Lặp mỗi ',dur(Math.round((s.every||60)*60),10,86400,v=>s.every=v/60));add('Từ giờ','from','number',6);add('Đến','to','number',22);
     for(const [t,f] of [['▶ Thử',()=>cmd({action:'sounds',test:s})],['Xóa',()=>{snds.splice(i,1);showSnd()}]]){
       const b=document.createElement('button');b.textContent=t;b.onclick=f;row.append(b);
     }

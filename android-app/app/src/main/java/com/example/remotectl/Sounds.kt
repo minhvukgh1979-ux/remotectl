@@ -37,7 +37,7 @@ object Sounds {
                     val now = SystemClock.elapsedRealtime()
                     val before = last[key]
                     if (s.optBoolean("on", true) && inside && !busy &&
-                        (before == null || now - before >= s.optInt("every", 60).coerceAtLeast(1) * 60_000L)) {
+                        (before == null || now - before >= (s.optDouble("every", 60.0) * 60_000).toLong().coerceAtLeast(10_000L))) {
                         last[key] = now
                         play(c, s)
                         break

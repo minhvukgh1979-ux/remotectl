@@ -249,16 +249,20 @@ object Detector {
         worker.post { r?.close(); m?.close(); if (model === m) model = null }
     }
 
+    private var marked = 0L
+
+    private fun mark(c: Context, now: Long, label: String) = synchronized(this) {
+        val f = File(c.filesDir, "events.txt")
+        val old = if (f.exists()) f.readLines().takeLast(1999) else emptyList()
+        f.writeText((old + "$now,${names[label] ?: label}").joinToString("\n"))
+    }
+
     private fun found(c: Context, s: JSONObject, label: String) {
         val now = System.currentTimeMillis()
+        if (now - marked >= 30_000L && s.getBoolean("mark")) { marked = now; mark(c, now, label) }
         if (now - told < s.getInt("cool") * 1000L) return
         told = now
         val name = names[label] ?: label
-        if (s.getBoolean("mark")) synchronized(this) {
-            val f = File(c.filesDir, "events.txt")
-            val old = if (f.exists()) f.readLines().takeLast(1999) else emptyList()
-            f.writeText((old + "$now,$name").joinToString("\n"))
-        }
         if (s.getBoolean("notify")) Notify.send(c, "Camera phát hiện: $name")
         if (s.getBoolean("say")) Sounds.play(c, JSONObject().put("say", s.getString("text")))
     }

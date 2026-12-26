@@ -72,7 +72,7 @@ object Recorder {
     /** Số giây của một đoạn, tính từ giờ bắt đầu (tên file) đến lần ghi cuối. */
     fun length(f: File): Long = runCatching {
         val start = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).parse(f.name.take(19))!!.time
-        ((f.lastModified() - start) / 1000).coerceIn(1, 1800)
+        ((f.lastModified() - start) / 1000).coerceIn(1, 3600)
     }.getOrDefault(1)
 
     /** Ước tính số ngày ghi 24/24, dựa trên mức tốn thật của các đoạn đã ghi. */
