@@ -1,3 +1,4 @@
+- Sửa web: bấm sang tab Camera bị tự nhảy về Điều khiển máy; danh sách tin nhắn tới không hiện.
 - Tự đặt được ám hiệu thay cho mã ngẫu nhiên.
 - Mã tra link do app tạo (đổi được) và QR để quét, thay cho ám hiệu.
 - Trang tra link (docs/index.html).
