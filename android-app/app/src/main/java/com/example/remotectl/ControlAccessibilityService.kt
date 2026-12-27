@@ -118,7 +118,28 @@ class ControlAccessibilityService : AccessibilityService() {
         node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
+    /** Tivi: gửi phím, chạm qua ADB trong máy; không được thì dùng cách cũ. */
+    private fun viaAdb(cmd: JSONObject): Boolean {
+        if (!packageManager.hasSystemFeature("android.software.leanback") || cmd.optBoolean("noAdb")) return false
+        val (w, h) = screenSize()
+        fun px(k: String, size: Int) = (cmd.optDouble(k, 0.0).coerceIn(0.0, 1.0) * size).toInt()
+        val codes = mapOf("up" to 19, "down" to 20, "left" to 21, "right" to 22, "ok" to 23, "back" to 4,
+            "home" to 3, "menu" to 82, "volup" to 24, "voldown" to 25, "mute" to 164, "play" to 85,
+            "power" to 26, "recents" to 187)
+        val args = when (cmd.optString("action")) {
+            "tap" -> "tap ${px("x", w)} ${px("y", h)}"
+            "swipe" -> "swipe ${px("x1", w)} ${px("y1", h)} ${px("x2", w)} ${px("y2", h)} ${cmd.optLong("ms", 250).coerceIn(50, 2000)}"
+            "rc", "key" -> "keyevent ${codes[cmd.optString("value")] ?: return false}"
+            else -> return false
+        }
+        LocalAdb.input(filesDir, args, { Logger.add("ADB", it) }) {
+            main.post { runCatching { handleCommand(cmd.put("noAdb", true)) } }
+        }
+        return true
+    }
+
     private fun handleCommand(cmd: JSONObject) {
+        if (viaAdb(cmd)) return
         // bấm, vuốt hay phím điều hướng thì ô đang gõ có thể đã đổi
         if (cmd.optString("action") in listOf("tap", "swipe", "key", "paste", "text")) {
             lastNode = null

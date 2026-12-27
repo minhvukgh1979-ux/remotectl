@@ -1,3 +1,4 @@
+- Tivi: nút, chạm và vuốt gửi qua ADB ngay trong máy, không cần Shizuku.
 ## Hỗ trợ tivi
 - Có biểu tượng trên Android TV, nút điều khiển tivi trên web, bản cloudflared 32-bit.
 
