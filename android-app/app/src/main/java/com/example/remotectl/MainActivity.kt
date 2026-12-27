@@ -234,6 +234,21 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("Khôi phục") { _, _ -> Reset.run(this) }
                 .setNegativeButton("Hủy", null).show()
         }
+        findViewById<Button>(R.id.btnPassword).let { anchor ->
+            val ftp = Button(this).apply { text = "📁 Chép file qua wifi (FTP)"; isAllCaps = false; setOnClickListener { FtpPanel.dialog(this@MainActivity) } }
+            val parent = anchor.parent as android.view.ViewGroup
+            parent.addView(ftp, parent.indexOfChild(anchor) + 1)
+            val web = Button(this).apply { isAllCaps = false }
+            fun label() { web.text = "🌐 Tệp trên web: " + if (WebFiles.enabled(this)) "đang BẬT" else "đang tắt" }
+            web.setOnClickListener {
+                prefs.edit().putBoolean("webfiles", !WebFiles.enabled(this)).apply()
+                label()
+                // cần cùng quyền truy cập tệp như FTP
+                if (WebFiles.enabled(this)) FtpPanel.allowed(this)
+            }
+            label()
+            parent.addView(web, parent.indexOfChild(ftp) + 1)
+        }
         findViewById<Button>(R.id.btnScen).setOnClickListener { Scenarios.dialog(this) }
         findViewById<Button>(R.id.btnRecord).setOnClickListener { recordDialog() }
         findViewById<Button>(R.id.btnViewCamera).setOnClickListener {

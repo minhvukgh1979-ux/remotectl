@@ -41,6 +41,8 @@ class ControlAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         Logger.add("ACCESS", "Trợ năng đã tắt")
+        main.removeCallbacks(autoHide)
+        hideCursor()
         instance = null
         super.onDestroy()
     }
@@ -135,6 +137,13 @@ class ControlAccessibilityService : AccessibilityService() {
                     cmd.optLong("ms", 250)
                 )
             }
+            "cursor" -> {
+                val (w, h) = screenSize()
+                val hide = cmd.optBoolean("hide")
+                val x = (cmd.optDouble("x", 0.0) * w).toInt()
+                val y = (cmd.optDouble("y", 0.0) * h).toInt()
+                main.post { runCatching { if (hide) hideCursor() else showCursor(x, y) }.onFailure { Logger.add("CURSOR", "lỗi: $it") } }
+            }
             "text" -> typeText(cmd.optString("value"))
             "type" -> typeKeys(cmd)
             "paste" -> {
@@ -148,6 +157,45 @@ class ControlAccessibilityService : AccessibilityService() {
                 "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
             }
         }
+    }
+
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var cursor: android.view.View? = null
+    // tự ẩn nếu 10 giây không nhận vị trí mới, phòng khi mất kết nối
+    private val autoHide = Runnable { hideCursor() }
+
+    private fun showCursor(x: Int, y: Int) {
+        val size = (22 * resources.displayMetrics.density).toInt()
+        val place = android.view.WindowManager.LayoutParams(size, size,
+            android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            android.graphics.PixelFormat.TRANSLUCENT)
+        place.gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT
+        place.x = x - size / 2
+        place.y = y - size / 2
+        val old = cursor
+        if (old != null) windowManager().updateViewLayout(old, place)
+        else {
+            val dot = android.view.View(this)
+            dot.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0x99FF2828.toInt())
+                setStroke(size / 9, -1)
+            }
+            windowManager().addView(dot, place)
+            cursor = dot
+        }
+        main.removeCallbacks(autoHide)
+        main.postDelayed(autoHide, 10_000)
+    }
+
+    private fun hideCursor() {
+        main.removeCallbacks(autoHide)
+        cursor?.let { runCatching { windowManager().removeView(it) } }
+        cursor = null
     }
 
     private fun tap(x: Float, y: Float) {

@@ -88,9 +88,10 @@ class SpotsPanel(private val a: Activity, private val url: () -> String) : Linea
         if (list.length() > 0) chip("☰ Quản lý vị trí") { manage() }
         if (s.optBoolean("tour")) chip("⏹ Dừng tuần") { send("stop") }
         else chip("▶ Đi tuần") {
-            val secs = intArrayOf(10, 20, 60, 300)
-            AlertDialog.Builder(a).setTitle("Dừng ở mỗi vị trí")
-                .setItems(secs.map { "$it giây" }.toTypedArray()) { _, k -> send("tour") { put("wait", secs[k]) } }.show()
+            val secs = Duration(a, s.optInt("wait", 20), 5, 86400)
+            AlertDialog.Builder(a).setTitle("Dừng ở mỗi vị trí").setView(secs)
+                .setPositiveButton("Đi tuần") { _, _ -> send("tour") { put("wait", secs.value()) } }
+                .setNegativeButton("Hủy", null).show()
         }
         chip(s.optString("msg").ifEmpty { "Bấm Về gốc trước khi lưu" }) {}
     }
@@ -113,13 +114,12 @@ class SpotsPanel(private val a: Activity, private val url: () -> String) : Linea
         val inputs = (0 until list.length()).map { i ->
             val p = list.getJSONObject(i)
             val order = number(p.optInt("ord"))
-            val secs = number(p.optInt("sec", s.optInt("wait", 20)))
+            val secs = Duration(a, p.optInt("sec", s.optInt("wait", 20)), 5, 86400)
             val row = LinearLayout(a)
             row.addView(android.widget.TextView(a).apply { text = p.getString("name") + " - thứ" }, LayoutParams(0, -2, 1f))
             row.addView(order, LayoutParams(120, -2))
-            row.addView(android.widget.TextView(a).apply { text = "giây" })
-            row.addView(secs, LayoutParams(140, -2))
             rows.addView(row)
+            rows.addView(secs)
             order to secs
         }
         AlertDialog.Builder(a).setTitle("Lộ trình (thứ 0 = bỏ qua)")
@@ -129,7 +129,7 @@ class SpotsPanel(private val a: Activity, private val url: () -> String) : Linea
                     send("set") {
                         put("i", i)
                         put("ord", order.text.toString().toIntOrNull() ?: 0)
-                        put("sec", secs.text.toString().toIntOrNull() ?: 20)
+                        put("sec", secs.value())
                     }
                 }
             }.setNegativeButton("Hủy", null).show()

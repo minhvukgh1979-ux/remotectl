@@ -1,3 +1,13 @@
+## Tệp trên web và đơn vị thời gian cho vị trí
+- Mục Tệp trên điện thoại (tắt sẵn, bật trong app).
+- Thời gian dừng ở vị trí camera chọn được giây/phút/giờ trong app.
+
+## Chép file qua wifi (FTP)
+- Nút mới trong app: bật/tắt máy chủ FTP ở cổng 2121, chỉ trong wifi.
+
+## Con trỏ chuột
+- Ô "Hiện con trỏ" trên web: hiện chấm đỏ ở web và trên màn hình điện thoại.
+
 ## Chọn thời gian tùy ý, xem lại đúng lúc
 - Ô nhập số + giây/phút/giờ cho các phần chọn thời lượng (web và app).
 - Bấm mốc phát hiện phát từ 8 giây trước lúc phát hiện.

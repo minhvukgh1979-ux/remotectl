@@ -48,6 +48,7 @@ object HostServer {
         server = object : NanoWSD(PORT) {
             override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response =
                 if (allowed(session.remoteIpAddress) && session.uri.startsWith("/rec/")) video(session)
+                else if (allowed(session.remoteIpAddress) && session.uri == "/files") WebFiles.serve(context.applicationContext, session, key)
                 else if (allowed(session.remoteIpAddress))
                     newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/html; charset=utf-8", page)
                 else newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, "text/plain", "forbidden")
@@ -270,7 +271,7 @@ object HostServer {
                             } }.start()
                         } }
                     } else {
-                        Logger.add("CMD", msg.optString("action") + if (onCommand == null) " (Trợ năng chưa bật)" else "")
+                        if (msg.optString("action") != "cursor") Logger.add("CMD", msg.optString("action") + if (onCommand == null) " (Trợ năng chưa bật)" else "")
                         if (!cameraOn) onCommand?.invoke(msg)
                         else if (msg.optString("action") == "swipe") {
                             val dx = msg.optDouble("x2") - msg.optDouble("x1")

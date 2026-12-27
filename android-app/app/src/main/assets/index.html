@@ -34,13 +34,13 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <div id="login" style="margin-top:22vh"><h2>Đăng nhập RemoteCtl</h2><input id="pw" type="password" placeholder="Mật khẩu trên điện thoại"><button id="go">Đăng nhập</button><p id="err"></p><p id="newlink"></p></div>
 <div id="app" hidden>
 <nav role="tablist"><button id="tabc" role="tab" aria-selected="true">📱 Điều khiển máy</button><button id="tabm" role="tab" aria-selected="false">📷 Camera</button></nav>
-<p id="st">Chưa kết nối</p><div id="speed"></div><img id="s" draggable="false" alt="">
+<p id="st">Chưa kết nối</p><div id="speed"></div><label><input type="checkbox" id="curon"> 🖱 Hiện con trỏ trên cả hai máy</label><br><img id="s" draggable="false" alt="">
 <div><select id="res" aria-label="Độ phân giải"><option value="480">Mượt (480)</option><option value="720" selected>Vừa (720)</option><option value="1080">Nét (1080)</option></select><select id="size" aria-label="Cỡ xem"><option value="">Vừa cửa sổ</option><option>350px</option><option>500px</option><option>700px</option><option>900px</option></select><button id="full">⛶ Toàn màn hình</button></div>
 <div class="pm">
 <section><div id="ptz" hidden><button data-p="left" aria-label="Xoay trái">◀</button><button data-p="up" aria-label="Xoay lên">▲</button><button data-p="down" aria-label="Xoay xuống">▼</button><button data-p="right" aria-label="Xoay phải">▶</button></div><button id="rec">⏺ Ghi video về máy tính</button></section>
 <section><h3>Vị trí và đi tuần</h3><svg id="map" viewBox="0 0 320 110" style="width:100%;max-width:480px;background:#20242a;border-radius:6px"></svg><div id="spl"></div>
 <p><input id="spn" size="14" maxlength="20" placeholder="Cửa chính, Tivi..." aria-label="Tên vị trí"><button id="spadd">＋ Lưu chỗ này</button><label>Mỗi nấc <select id="stepms"><option value="200">rất ngắn</option><option value="400">thường</option><option value="800">dài gấp 2</option><option value="1200">dài gấp 3</option></select></label><label>Nghỉ giữa 2 nấc: <span id="gapv"></span> giây <input type="range" id="gap" min="0" max="2000" step="100"></label><button data-sp="count0">Đếm từ đây</button><span id="spcount"></span><button data-sp="probe">Hỏi camera</button><button data-sp="log">📜 Tải nhật ký di chuyển</button><button data-sp="home">Về gốc</button><button data-sp="def">★ Về mặc định</button><button id="spdef">☆ Đặt chỗ này làm mặc định</button></p>
-<p>Chọn thứ tự cho từng vị trí ở trên. Giây mặc định <span id="spw"></span> giây <button id="sptour">▶ Đi tuần</button><button data-sp="stop">⏹ Dừng</button></p><p id="spm"></p></section>
+<p>Chọn thứ tự cho từng vị trí ở trên. Giây mặc định <span id="spw"></span> <button id="sptour">▶ Đi tuần</button><button data-sp="stop">⏹ Dừng</button></p><p id="spm"></p></section>
 <section><h3>Phát hiện đối tượng</h3><p id="dst"></p><div id="det"></div><button id="dsave">Lưu cài đặt phát hiện</button><button id="rst">↺ Khôi phục mặc định</button></section>
 <section><h3>Âm thanh</h3><button id="music">🎵 Phát nhạc 4s ra loa camera</button><button id="hear">🔇 Đang tắt tiếng camera</button><label>Âm lượng <input type="range" id="vol" min="0" max="300" value="100"></label><button id="mic">🎤 Bật mic nói</button><button id="ptt" style="display:block;width:100%;min-height:64px;margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">🎙 Giữ để nói ra loa camera</button><p>“Bật mic nói” phát ra loa điện thoại. Nút giữ phát ra loa camera.</p></section>
 <section><h3>Lịch phát tiếng</h3><div id="snd"></div><button id="sndadd">+ Thêm lời đọc</button><select id="scr" aria-label="Kịch bản nói"><option value="">+ Kịch bản cảnh báo</option></select><label>📁 Chọn tệp nhạc <input type="file" id="sfile" accept="audio/*"></label><button id="srec">● Ghi âm</button><button id="sndsave">Lưu lịch</button><p>Thêm tệp nhạc trên app điện thoại.</p></section>
@@ -55,6 +55,7 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <section><h3>Màn hình</h3><label>Độ sáng <input id="bri" type="range" min="1" max="255"></label><br><label>Tự tắt sau <span id="off"></span></label> (0 = không bao giờ)<button id="wake">🔓 Đánh thức và vuốt mở</button></section>
 <section><h3>Vị trí</h3><button id="loc">📍 Xem vị trí trên bản đồ</button><p id="locinfo"></p><iframe id="map" title="Bản đồ" hidden style="width:100%;height:300px;border:0"></iframe></section>
 <section><h3>Chữ và bộ nhớ tạm</h3><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button><label><input id="live" type="checkbox"> Gõ trực tiếp</label><br><textarea id="clip" rows="3" style="width:90%" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea><br><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></section>
+<section><h3>Tệp trên điện thoại</h3><button id="fopen">📂 Mở</button> <label>Tải lên <input type="file" id="fup" multiple></label><p id="fmsg"></p><div id="flist" style="max-height:320px;overflow:auto"></div></section>
 <section><h3>Messenger</h3><select id="mwho" aria-label="Người nhận"></select><button id="mdel">🗑 Xóa người này</button><br><label><input type="checkbox" id="mreply"> 📨 Người này nhắn tin tới thì tự trả lời link+mật khẩu</label><p id="mreplyst"></p><label><input type="checkbox" id="mself"> 📌 Link đổi thì tự gửi vào chat của người đang chọn (chọn chính bạn)</label><p id="mselfst"></p><textarea id="mtext" rows="3" style="width:90%" placeholder="Nội dung tin nhắn"></textarea><br><button id="msend">📨 Gửi</button><p id="mstat" role="status"></p>
 <details><summary>+ Thêm người nhận</summary><input id="mname" placeholder="Tên đúng như trong Messenger"><input id="muser" placeholder="Username (phần sau m.me/)"><button id="madd">Lưu</button></details></section>
 <section><h3>Quản lý máy</h3><button id="dev">📊 Thông tin và ứng dụng</button><button id="upd">⬆ Cập nhật app</button><button id="dl">📄 Tải log</button>
@@ -129,6 +130,22 @@ $('s').onpointerdown=e=>{$('s').setPointerCapture(e.pointerId);start={p:pos(e),t
 $('s').onpointerup=e=>{if(!start)return;const[a,b]=start.p,[c,d]=pos(e),ms=Math.min(1500,Math.max(100,Date.now()-start.t));
   if(Math.hypot(c-a,d-b)<0.02&&ms<500)cmd({action:'tap',x:c,y:d});
   else cmd({action:'swipe',x1:a,y1:b,x2:c,y2:d,ms});start=null};
+const dot=document.createElement('div');
+dot.style.cssText='position:fixed;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #fff;background:rgba(255,40,40,.6);pointer-events:none;z-index:99';
+dot.hidden=true;let curAt=0;
+try{$('curon').checked=localStorage.getItem('cursor')==='1'}catch(e){}
+const hideCur=()=>{if(!dot.hidden){dot.hidden=true;cmd({action:'cursor',hide:true})}};
+function moveCur(e,now){
+  if(!$('curon').checked||cam)return hideCur();
+  (document.fullscreenElement||document.body).append(dot);dot.hidden=false;dot.style.left=e.clientX+'px';dot.style.top=e.clientY+'px';
+  if(now||Date.now()-curAt>60){curAt=Date.now();const[x,y]=pos(e);cmd({action:'cursor',x,y})}
+}
+$('s').addEventListener('pointermove',e=>moveCur(e));
+$('s').addEventListener('pointerdown',e=>{moveCur(e,true);if(!dot.hidden)dot.animate([{transform:'scale(2.5)'},{transform:'scale(1)'}],300)});
+$('s').addEventListener('pointerup',e=>moveCur(e,true));
+$('s').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hideCur()});
+$('curon').onchange=()=>{try{localStorage.setItem('cursor',$('curon').checked?'1':'0')}catch(e){}if(!$('curon').checked)hideCur()};
+$('tabc').addEventListener('click',hideCur);$('tabm').addEventListener('click',hideCur);
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>cmd({action:'key',value:b.dataset.k}));
 $('s').onload=()=>$('s').style.setProperty('--r',$('s').naturalWidth/$('s').naturalHeight);
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
@@ -330,6 +347,24 @@ function storage(){
 }
 function play(f,at=0){if(!f)return;playing=f;$('hvid').src='/rec/'+f+'?k='+rs.key+(at>0?'#t='+Math.floor(at):'');if(at>0)$('hvid').play().catch(()=>{});
   $('now').textContent=`Đang xem: ${vnDay(f.slice(0,10))}, lúc ${f.slice(11,19).replace(/-/g,':')}`;draw24()}
+let fdir='';
+const furl=p=>'/files?k='+encodeURIComponent(rs.key)+'&p='+encodeURIComponent(p);
+const fjoin=n=>fdir?fdir+'/'+n:n;
+async function files(){
+  if(!rs.key){cmd({action:'rec'});$('fmsg').textContent='Đang kết nối, bấm Mở lần nữa';return}
+  const r=await fetch(furl(fdir));if(!r.ok){$('fmsg').textContent=await r.text();return}
+  const list=await r.json();$('fmsg').textContent='/'+fdir;
+  const up=mk('⬆ Lên một cấp',()=>{fdir=fdir.split('/').slice(0,-1).join('/');files()});
+  $('flist').replaceChildren(...(fdir?[up]:[]),...list.map(f=>{const row=document.createElement('p');
+    if(f.d)row.append(mk('📁 '+f.n,()=>{fdir=fjoin(f.n);files()}));
+    else{const a=document.createElement('a');a.href=furl(fjoin(f.n));a.textContent=f.n+' ('+(f.s/1048576).toFixed(2)+' MB)';row.append(a)}
+    row.append(' ',mk('✕',async()=>{if(!confirm('Xóa '+f.n+'?'))return;const x=await fetch(furl(fjoin(f.n)),{method:'DELETE'});if(!x.ok)alert(await x.text());files()}));
+    return row}));
+}
+$('fopen').onclick=files;
+$('fup').onchange=async()=>{for(const f of $('fup').files){$('fmsg').textContent='Đang tải lên '+f.name;
+  const r=await fetch(furl(fjoin(f.name)),{method:'PUT',body:f});if(!r.ok){alert(f.name+': '+await r.text())}}
+  $('fup').value='';files()};
 $('hon').onclick=()=>cmd({action:'rec',on:!rs.on});
 $('hsd').onclick=()=>cmd({action:'rec',card:!rs.card});
 $('hre').onclick=()=>cmd({action:'rec'});
