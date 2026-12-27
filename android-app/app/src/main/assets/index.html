@@ -55,6 +55,7 @@ nav{position:sticky;top:0;z-index:5;background:#121a25ee}
 <section><h3>Màn hình</h3><label>Độ sáng <input id="bri" type="range" min="1" max="255"></label><br><label>Tự tắt sau <span id="off"></span></label> (0 = không bao giờ)<button id="wake">🔓 Đánh thức và vuốt mở</button></section>
 <section><h3>Vị trí</h3><button id="loc">📍 Xem vị trí trên bản đồ</button><p id="locinfo"></p><iframe id="map" title="Bản đồ" hidden style="width:100%;height:300px;border:0"></iframe></section>
 <section><h3>Chữ và bộ nhớ tạm</h3><input id="tx" placeholder="Bấm ô chat trên hình trước"><button id="send">Điền chữ</button><label><input id="live" type="checkbox"> Gõ trực tiếp</label><br><textarea id="clip" rows="3" style="width:90%" placeholder="Chữ cần dán sang máy, hoặc chữ lấy từ máy"></textarea><br><button id="paste">📥 Dán sang máy</button><button id="copy">📤 Lấy chữ đã copy</button></section>
+<section><h3>Điều khiển tivi</h3><div id="rcpad"></div></section>
 <section><h3>Tệp trên điện thoại</h3><button id="fopen">📂 Mở</button> <label>Tải lên <input type="file" id="fup" multiple></label><p id="fmsg"></p><div id="flist" style="max-height:320px;overflow:auto"></div></section>
 <section><h3>Messenger</h3><select id="mwho" aria-label="Người nhận"></select><button id="mdel">🗑 Xóa người này</button><br><label><input type="checkbox" id="mreply"> 📨 Người này nhắn tin tới thì tự trả lời link+mật khẩu</label><p id="mreplyst"></p><label><input type="checkbox" id="mself"> 📌 Link đổi thì tự gửi vào chat của người đang chọn (chọn chính bạn)</label><p id="mselfst"></p><textarea id="mtext" rows="3" style="width:90%" placeholder="Nội dung tin nhắn"></textarea><br><button id="msend">📨 Gửi</button><p id="mstat" role="status"></p>
 <details><summary>+ Thêm người nhận</summary><input id="mname" placeholder="Tên đúng như trong Messenger"><input id="muser" placeholder="Username (phần sau m.me/)"><button id="madd">Lưu</button></details></section>
@@ -361,6 +362,9 @@ async function files(){
     row.append(' ',mk('✕',async()=>{if(!confirm('Xóa '+f.n+'?'))return;const x=await fetch(furl(fjoin(f.n)),{method:'DELETE'});if(!x.ok)alert(await x.text());files()}));
     return row}));
 }
+for(const row of [[['▲','up']],[['◀','left'],['OK','ok'],['▶','right']],[['▼','down']],[['↩ Quay lại','back'],['⌂ Home','home'],['☰ Menu','menu']],[['🔉','voldown'],['🔇','mute'],['🔊','volup'],['⏯','play'],['⏻','power']]]){
+  const p=document.createElement('p');p.style.textAlign='center';
+  p.append(...row.map(([t,v])=>mk(t,()=>cmd({action:'rc',value:v}))));$('rcpad').append(p)}
 $('fopen').onclick=files;
 $('fup').onchange=async()=>{for(const f of $('fup').files){$('fmsg').textContent='Đang tải lên '+f.name;
   const r=await fetch(furl(fjoin(f.name)),{method:'PUT',body:f});if(!r.ok){alert(f.name+': '+await r.text())}}

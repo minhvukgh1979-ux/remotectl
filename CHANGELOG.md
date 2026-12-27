@@ -1,3 +1,6 @@
+## Hỗ trợ tivi
+- Có biểu tượng trên Android TV, nút điều khiển tivi trên web, bản cloudflared 32-bit.
+
 ## Tệp trên web và đơn vị thời gian cho vị trí
 - Mục Tệp trên điện thoại (tắt sẵn, bật trong app).
 - Thời gian dừng ở vị trí camera chọn được giây/phút/giờ trong app.

@@ -179,7 +179,8 @@ class MainActivity : AppCompatActivity() {
             captureLauncher.launch(mgr.createScreenCaptureIntent())
         }
         findViewById<Button>(R.id.btnOpenAccessibility).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                .onFailure { android.widget.Toast.makeText(this, "Máy không có trang này, hãy bật bằng ADB", android.widget.Toast.LENGTH_LONG).show() }
         }
         findViewById<Button>(R.id.btnNotif).setOnClickListener {
             startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))

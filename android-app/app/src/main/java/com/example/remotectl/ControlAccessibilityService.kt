@@ -144,6 +144,7 @@ class ControlAccessibilityService : AccessibilityService() {
                 val y = (cmd.optDouble("y", 0.0) * h).toInt()
                 main.post { runCatching { if (hide) hideCursor() else showCursor(x, y) }.onFailure { Logger.add("CURSOR", "lỗi: $it") } }
             }
+            "rc" -> remote(cmd.optString("value"))
             "text" -> typeText(cmd.optString("value"))
             "type" -> typeKeys(cmd)
             "paste" -> {
@@ -196,6 +197,35 @@ class ControlAccessibilityService : AccessibilityService() {
         main.removeCallbacks(autoHide)
         cursor?.let { runCatching { windowManager().removeView(it) } }
         cursor = null
+    }
+
+    /** Nút điều khiển cho tivi: dùng Shizuku nếu có, không thì di chuyển ô chọn bằng Trợ năng. */
+    private fun remote(name: String) {
+        val code = mapOf("up" to 19, "down" to 20, "left" to 21, "right" to 22, "ok" to 23, "back" to 4,
+            "home" to 3, "menu" to 82, "volup" to 24, "voldown" to 25, "mute" to 164, "play" to 85, "power" to 26)[name] ?: return
+        if (rikka.shizuku.Shizuku.pingBinder()) {
+            if (rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                Thread { runCatching { Cleaner.sh("input keyevent $code") } }.start()
+                return
+            }
+            rikka.shizuku.Shizuku.requestPermission(8)
+        }
+        val audio = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        fun volume(how: Int) = audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, how, android.media.AudioManager.FLAG_SHOW_UI)
+        val focused = rootInActiveWindow?.let { it.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: it.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY) }
+        fun move(dir: Int) { focused?.focusSearch(dir)?.performAction(AccessibilityNodeInfo.ACTION_FOCUS) }
+        when (name) {
+            "up" -> move(android.view.View.FOCUS_UP)
+            "down" -> move(android.view.View.FOCUS_DOWN)
+            "left" -> move(android.view.View.FOCUS_LEFT)
+            "right" -> move(android.view.View.FOCUS_RIGHT)
+            "ok" -> focused?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
+            "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
+            "volup" -> volume(android.media.AudioManager.ADJUST_RAISE)
+            "voldown" -> volume(android.media.AudioManager.ADJUST_LOWER)
+            "mute" -> volume(android.media.AudioManager.ADJUST_TOGGLE_MUTE)
+        }
     }
 
     private fun tap(x: Float, y: Float) {
